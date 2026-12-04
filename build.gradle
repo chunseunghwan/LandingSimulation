@@ -13,9 +13,17 @@ tasks.register('sourceZip', Zip) {
     description = 'build/distributions/PixelTower-source.zip'
     archiveFileName = 'PixelTower-source.zip'
     destinationDirectory = layout.buildDirectory.dir('distributions')
-    // 작업이 실제로 쓰일 때만 git을 호출한다 (tasks.register는 지연 생성)
-    def tracked = providers.exec { commandLine 'git', 'ls-files', '-z' }.standardOutput.asText.get()
-            .split('\u0000').findAll { it && !it.startsWith('Claude outputs/') && file(it).isFile() }
+    // git 저장소가 아닌 곳(받은 소스 zip을 푼 폴더)에서도 빌드·IDE 가져오기가 깨지지 않게, git 실패는 빈 목록으로 처리
+    def ls = providers.exec { commandLine 'git', 'ls-files', '-z'; ignoreExitValue = true }
+    List<String> tracked = []
+    try {
+        if (ls.result.get().exitValue == 0)
+            tracked = ls.standardOutput.asText.get().split('\u0000')
+                    .findAll { it && !it.startsWith('Claude outputs/') && file(it).isFile() }
+    } catch (Exception ignored) { }   // git이 설치되지 않음
+    doFirst {
+        if (tracked.isEmpty()) throw new GradleException('sourceZip은 git 저장소에서 실행해야 합니다 (추적 중인 파일 목록이 필요)')
+    }
     tracked.each { path ->
         def parent = new File(path).parent
         from(path) { into(parent == null ? '' : parent.replace('\\', '/')) }
