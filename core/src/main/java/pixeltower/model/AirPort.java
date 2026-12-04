@@ -13,6 +13,7 @@ public class AirPort {
     private final Arrivals arrivals;
     private final SchedulingPolicy policy;
     private final EmergencyHandler emergencyHandler;
+    private final AirPlane.Ids ids = new AirPlane.Ids();   // 실행(공항)마다 id를 처음부터 → 정책끼리 같은 id
     private int now = 0;
 
     /** 도착 데이터 공급자: 무작위, 미리 생성된 계획(ArrivalPlan), 하드코딩 시나리오 */
@@ -51,7 +52,6 @@ public class AirPort {
         this.policy = policy;
         this.emergencyHandler = emergencyHandler;
         for (int i = 0; i < config.runways().size(); i++) runways.add(new Runway(i + 1, config.runways().get(i)));
-        AirPlane.resetIds();   // 실행마다 id를 처음부터 → 정책끼리 같은 id
     }
 
     /** 한 시간 단위 진행 */
@@ -76,14 +76,14 @@ public class AirPort {
         int[] fuels = arrivals.landingFuels(now);
         int[] burns = arrivals.landingBurnRates(now);
         for (int i = 0; i < fuels.length; i++) {
-            AirPlane p = AirPlane.landing(now, fuels[i], burns[i]);
+            AirPlane p = AirPlane.landing(ids, now, fuels[i], burns[i]);
             policy.chooseLandingQueue(landingQueues()).offer(p);
             stats.recordArrival();
             log.add("착륙 대기 도착 #" + p.id + "(limit=" + p.limitTime + ")");
         }
         int m = arrivals.takeoffCount(now);
         for (int i = 0; i < m; i++) {
-            AirPlane p = AirPlane.takeoff(now);
+            AirPlane p = AirPlane.takeoff(ids, now);
             policy.chooseTakeoffQueue(takeoffQueues()).offer(p);
             log.add("이륙 대기 도착 #" + p.id);
         }
