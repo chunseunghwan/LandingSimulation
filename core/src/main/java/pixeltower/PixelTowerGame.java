@@ -13,10 +13,12 @@ import pixeltower.render.Fonts;
 import pixeltower.render.PixelScreenViewport;
 import pixeltower.render.Pointer;
 import pixeltower.screen.BaseScreen;
+import pixeltower.screen.GameOverScreen;
 import pixeltower.screen.LiveCompareScreen;
 import pixeltower.screen.MainMenuScreen;
 import pixeltower.screen.PlayScreen;
 import pixeltower.screen.ReportScreen;
+import pixeltower.screen.ShiftEndScreen;
 import pixeltower.screen.SimulationMenuScreen;
 
 import java.util.zip.Deflater;
@@ -70,6 +72,8 @@ public class PixelTowerGame extends Game {
             case "live-done" -> new LiveCompareScreen(this, "live-done");
             // 게임: 스크린샷 모드면 시드 1의 검증용 상태(멈춤), 아니면 바로 플레이
             case "play", "play-drag" -> options.screenshot() ? new PlayScreen(this, 1, name) : new PlayScreen(this, System.nanoTime());
+            case "gameover" -> GameOverScreen.demo(this);
+            case "shift-end" -> ShiftEndScreen.demo(this);
             default -> new MainMenuScreen(this);
         };
     }

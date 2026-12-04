@@ -26,7 +26,7 @@ public class MainMenuScreen extends BaseScreen {
         sim = button("시뮬레이션", Style.GREEN, 2);
         settings = button("설정", Style.BLUE, 3);
         quit = button("종료", Style.RED, 4);
-        play.enabled = cont.enabled = settings.enabled = false;   // 게임 모드는 다음 마일스톤
+        cont.enabled = settings.enabled = false;   // 이어하기(M5)·설정(M7)은 다음 마일스톤
         buttons = new NineButton[]{play, cont, sim, settings, quit};
     }
 
@@ -40,7 +40,8 @@ public class MainMenuScreen extends BaseScreen {
     protected void update(float delta, Pointer p) {
         for (NineButton b : buttons) {
             if (!b.update(p)) continue;
-            if (b == sim) game.go(new SimulationMenuScreen(game));
+            if (b == play) game.go(new PlayScreen(game, System.nanoTime()));
+            else if (b == sim) game.go(new SimulationMenuScreen(game));
             else if (b == quit) Gdx.app.exit();
             return;
         }
@@ -55,7 +56,7 @@ public class MainMenuScreen extends BaseScreen {
         BitmapFont font = game.fonts().ui();
         for (NineButton b : buttons) b.draw(batch, game.art(), font);
         font.setColor(new Color(1f, 0.85f, 0.4f, 1f));
-        font.draw(batch, "준비 중", play.x + play.w + 4, play.y + 13);
+        font.draw(batch, "준비 중", cont.x + cont.w + 4, cont.y + 13);
 
         font.setColor(new Color(0.85f, 0.9f, 1f, 1f));
         font.draw(batch, "공항 이착륙 시뮬레이션 · Baseline vs LRU", 0, 12, PixelViewport.WIDTH, Align.center, false);

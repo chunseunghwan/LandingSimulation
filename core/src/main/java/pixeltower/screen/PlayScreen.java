@@ -100,10 +100,10 @@ public class PlayScreen extends BaseScreen {
         if (shift.gameOver()) {                   // 폭발을 보여 준 뒤 게임 오버 화면
             explosionAge += delta;
             age(delta);
-            if (explosionAge >= EXPLOSION_SECONDS) game.go(new MainMenuScreen(game));   // TODO Task 4: GameOverScreen
+            if (explosionAge >= EXPLOSION_SECONDS) game.go(new GameOverScreen(game, shift));
             return;
         }
-        if (shift.finished()) { game.go(new MainMenuScreen(game)); return; }   // TODO Task 4: ShiftEndScreen
+        if (shift.finished()) { game.go(new ShiftEndScreen(game, shift)); return; }
 
         handleDrag(p);
         if (timer.advance(delta) > 0) {
