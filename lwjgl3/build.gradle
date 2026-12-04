@@ -19,3 +19,52 @@ sourceSets.main.resources.srcDirs += [rootProject.file('assets')]
 tasks.named('run') {
     workingDir = rootProject.file('assets')
 }
+
+// ---------------- 패키징 ----------------
+
+// 실행 가능한 단일 jar: 코드 + 라이브러리 + 네이티브 + 에셋 전부. java -jar PixelTower.jar 로 실행
+tasks.register('dist', Jar) {
+    group = 'distribution'
+    description = 'PixelTower.jar (의존성·에셋 포함 단일 jar)'
+    archiveFileName = 'PixelTower.jar'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    manifest { attributes 'Main-Class': application.mainClass.get() }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST', 'module-info.class'
+}
+
+// JDK 17 툴체인의 jpackage로 런타임(JRE)을 포함한 Windows 앱 폴더를 만들고 zip으로 묶는다
+// → 받는 사람 PC에 Java가 없어도 PixelTower/PixelTower.exe 실행
+def jdk17 = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+
+tasks.register('jpackageImage', Exec) {
+    group = 'distribution'
+    description = 'jpackage app-image (build/jpackage/PixelTower)'
+    dependsOn 'dist'
+    def input = layout.buildDirectory.dir('libs')
+    def dest = layout.buildDirectory.dir('jpackage')
+    inputs.file(layout.buildDirectory.file('libs/PixelTower.jar'))
+    outputs.dir(dest)
+    doFirst {
+        delete dest
+        def bin = jdk17.get().executablePath.asFile.parentFile
+        def exe = new File(bin, org.gradle.internal.os.OperatingSystem.current().isWindows() ? 'jpackage.exe' : 'jpackage')
+        commandLine exe.absolutePath, '--type', 'app-image', '--name', 'PixelTower',
+                '--input', input.get().asFile.absolutePath, '--main-jar', 'PixelTower.jar',
+                '--main-class', application.mainClass.get(),
+                '--java-options', '-Dfile.encoding=UTF-8',
+                '--dest', dest.get().asFile.absolutePath
+    }
+}
+
+tasks.register('packageWindows', Zip) {
+    group = 'distribution'
+    description = 'PixelTower-windows.zip (exe + 런타임)'
+    dependsOn 'jpackageImage'
+    archiveFileName = 'PixelTower-windows.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(layout.buildDirectory.dir('jpackage'))
+}

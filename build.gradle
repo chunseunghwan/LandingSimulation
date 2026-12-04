@@ -6,3 +6,19 @@ subprojects {
     repositories { mavenCentral() }
     tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 }
+
+// 제출용 소스 압축: git이 추적하는 파일만 (build/, .gradle/, out/, 개인 설정, Claude outputs/ 제외)
+tasks.register('sourceZip', Zip) {
+    group = 'distribution'
+    description = 'build/distributions/PixelTower-source.zip'
+    archiveFileName = 'PixelTower-source.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    // 작업이 실제로 쓰일 때만 git을 호출한다 (tasks.register는 지연 생성)
+    def tracked = providers.exec { commandLine 'git', 'ls-files', '-z' }.standardOutput.asText.get()
+            .split('\u0000').findAll { it && !it.startsWith('Claude outputs/') && file(it).isFile() }
+    tracked.each { path ->
+        def parent = new File(path).parent
+        from(path) { into(parent == null ? '' : parent.replace('\\', '/')) }
+    }
+    into 'PixelTower'
+}
