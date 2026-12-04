@@ -2,16 +2,18 @@ package landing;
 
 import java.util.*;
 
+/** 활주로: 자기 큐와 이번 시간 사용 여부만 가진다. 무엇을 처리할지는 SchedulingPolicy가 정한다. */
 public class Runway {
+    static final int THRESHOLD = 3;   // 선두 착륙기 limitTime이 이 값 이하면 우선 착륙
 
-    final int numder;
+    final int number;
     final boolean canLand;
     final List<ArrayDeque<AirPlane>> landingQueue;
     final ArrayDeque<AirPlane> takeoffQueue;
     boolean used;
 
-    Runway(int numder, boolean canLand) {
-        this.numder = numder;
+    Runway(int number, boolean canLand) {
+        this.number = number;
         this.canLand = canLand;
         this.landingQueue = canLand ? List.of(new ArrayDeque<>(), new ArrayDeque<>()) : List.of();
         this.takeoffQueue = new ArrayDeque<>();
@@ -22,12 +24,15 @@ public class Runway {
     // 긴급착륙: 어느 활주로든 가능
     void emergencyLand(AirPlane p) { used = true; }
 
-    // 일반 처리: 착륙과 이륙 중 하나 선택 후 실행, 처리한 비행기 반환
-    AirPlane serve() {
-        // 1) 앞쪽 착륙기 limitTime이 임계값 이하면 착륙
-        // 2) 아니면 착륙 큐 합과 이륙 큐 중 더 긴 쪽 처리
-        // 3) 처리했으면 used = true
-        return null;
+    /** 선두 착륙기 중 limitTime이 임계값 이하인 가장 급한 큐, 없으면 null */
+    ArrayDeque<AirPlane> urgentQueue() {
+        ArrayDeque<AirPlane> urgent = null;
+        for (ArrayDeque<AirPlane> q : landingQueue) {
+            AirPlane head = q.peek();
+            if (head == null || head.limitTime > THRESHOLD) continue;
+            if (urgent == null || head.limitTime < urgent.peek().limitTime) urgent = q;
+        }
+        return urgent;
     }
 
     int landingSize() {

@@ -45,11 +45,17 @@ public class AirPlane {
         this.limitTime = (burnRate > 0) ? fuel / burnRate : 0;
     }
 
-    // 착륙기: 짝수 id, 연료 부여
+    // 착륙기: 짝수 id, 연료 무작위(1~100)
     static AirPlane landing(int now) {
+        return landing(now, (int)(Math.random()*100 + 1));
+    }
+    // 착륙기: 연료를 직접 지정 (하드코딩 시나리오용)
+    static AirPlane landing(int now, int fuel) {
+        return landing(now, fuel, 1);
+    }
+    // 착륙기: 연료와 단위 시간당 소모량을 지정
+    static AirPlane landing(int now, int fuel, int burnRate) {
         nextEven += 2;
-        int fuel = (int)(Math.random()*100 + 1);
-        int burnRate = 1;
         return new AirPlane(nextEven, now, fuel, burnRate);
     }
     // 이륙기: 홀수 id
@@ -57,6 +63,14 @@ public class AirPlane {
         int id = nextOdd;
         nextOdd += 2;
         return new AirPlane(id, now ,0 ,0);
+    }
+
+    // id 카운터 초기화 (시나리오를 처음부터 다시 돌릴 때)
+    public static void resetIds() { nextEven = 0; nextOdd = 1; }
+
+    @Override
+    public String toString() {
+        return (id % 2 == 0) ? "#" + id + "(" + limitTime + ")" : "#" + id;
     }
 
     void tick() {

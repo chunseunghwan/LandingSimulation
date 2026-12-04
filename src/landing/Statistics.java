@@ -13,7 +13,16 @@ public class Statistics {
     private long takeoffWaitSum;
     private long remainLimitSum;
 
+    // 최대 큐 길이 (큐 하나 기준)
+    private int maxLandingQueue;
+    private int maxTakeoffQueue;
+
     void recordArrival() { arrivals++; }
+
+    void recordQueueLengths(int landing, int takeoff) {
+        maxLandingQueue = Math.max(maxLandingQueue, landing);
+        maxTakeoffQueue = Math.max(maxTakeoffQueue, takeoff);
+    }
 
     void recordLanding(AirPlane p, int now, boolean emergency) {
         lands++;
@@ -45,6 +54,8 @@ public class Statistics {
     public int getEmergencies() { return emergencies; }
     public int getCrashes()     { return crashes; }
     public int getArrivals()    { return arrivals; }
+    public int getMaxLandingQueue() { return maxLandingQueue; }
+    public int getMaxTakeoffQueue() { return maxTakeoffQueue; }
 
     /** 주기적 출력 (b)(c)(d) */
     public void printPeriodic() {
