@@ -1,4 +1,4 @@
-package landing;
+package pixeltower.model;
 
 public class Statistics {
     // 개수

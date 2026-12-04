@@ -1,4 +1,6 @@
-package landing;
+package pixeltower.model;
+
+import pixeltower.policy.*;
 
 import java.util.*;
 

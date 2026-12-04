@@ -1,4 +1,4 @@
-package landing;
+package pixeltower.model;
 
 import java.util.*;
 
@@ -12,12 +12,17 @@ public class Runway {
     final ArrayDeque<AirPlane> takeoffQueue;
     boolean used;
 
-    Runway(int number, boolean canLand) {
+    public Runway(int number, boolean canLand) {
         this.number = number;
         this.canLand = canLand;
         this.landingQueue = canLand ? List.of(new ArrayDeque<>(), new ArrayDeque<>()) : List.of();
         this.takeoffQueue = new ArrayDeque<>();
     }
+
+    public int number()                              { return number; }
+    public boolean canLand()                         { return canLand; }
+    public List<ArrayDeque<AirPlane>> landingQueues() { return landingQueue; }
+    public ArrayDeque<AirPlane> takeoffQueue()       { return takeoffQueue; }
 
     void reset() { used = false; }                  // 매 시간 시작 시 호출
 
@@ -25,7 +30,7 @@ public class Runway {
     void emergencyLand(AirPlane p) { used = true; }
 
     /** 선두 착륙기 중 limitTime이 임계값 이하인 가장 급한 큐, 없으면 null */
-    ArrayDeque<AirPlane> urgentQueue() {
+    public ArrayDeque<AirPlane> urgentQueue() {
         ArrayDeque<AirPlane> urgent = null;
         for (ArrayDeque<AirPlane> q : landingQueue) {
             AirPlane head = q.peek();
@@ -35,7 +40,7 @@ public class Runway {
         return urgent;
     }
 
-    int landingSize() {
+    public int landingSize() {
         return landingQueue.stream().mapToInt(ArrayDeque::size).sum();
     }
 }

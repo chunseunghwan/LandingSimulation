@@ -1,4 +1,4 @@
-package landing;
+package pixeltower.model;
 
 import java.util.*;
 

@@ -1,4 +1,7 @@
-package landing;
+package pixeltower.sim;
+
+import pixeltower.model.*;
+import pixeltower.policy.*;
 
 import java.io.PrintStream;
 import java.util.*;

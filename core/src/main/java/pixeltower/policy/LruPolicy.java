@@ -1,4 +1,6 @@
-package landing;
+package pixeltower.policy;
+
+import pixeltower.model.*;
 
 import java.util.*;
 
@@ -60,7 +62,7 @@ public class LruPolicy extends BaselinePolicy {
     protected ArrayDeque<AirPlane> pickLandingQueue(Runway r) {
         if (!useQueuePick) return super.pickLandingQueue(r);
         ArrayDeque<AirPlane> best = null;
-        for (ArrayDeque<AirPlane> q : r.landingQueue) {
+        for (ArrayDeque<AirPlane> q : r.landingQueues()) {
             if (q.isEmpty()) continue;
             if (best == null || stamp(lastServed, q) < stamp(lastServed, best)) best = q;
         }

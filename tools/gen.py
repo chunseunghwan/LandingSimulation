@@ -2,7 +2,7 @@
 import os, random, math
 from PIL import Image, ImageDraw
 
-OUT = "/home/claude/assets_gen/assets"
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 random.seed(7)
 
 def new(w, h, c=(0, 0, 0, 0)):

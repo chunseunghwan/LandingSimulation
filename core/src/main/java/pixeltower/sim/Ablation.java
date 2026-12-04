@@ -1,4 +1,7 @@
-import landing.*;
+package pixeltower.sim;
+
+import pixeltower.model.*;
+import pixeltower.policy.*;
 
 import java.util.*;
 import java.util.function.Supplier;

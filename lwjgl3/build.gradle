@@ -1,0 +1,5 @@
+// lwjgl3: 데스크톱 런처 (Task 3에서 채움)
+apply plugin: 'application'
+dependencies {
+    implementation project(':core')
+}

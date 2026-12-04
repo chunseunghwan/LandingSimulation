@@ -1,4 +1,6 @@
-package landing;
+package pixeltower.policy;
+
+import pixeltower.model.*;
 
 import java.util.*;
 
@@ -39,21 +41,21 @@ public class BaselinePolicy implements SchedulingPolicy {
 
     @Override
     public AirPlane serve(Runway r) {
-        if (!r.canLand) return r.takeoffQueue.poll();          // R3: 이륙만
+        if (!r.canLand()) return r.takeoffQueue().poll();          // R3: 이륙만
 
         ArrayDeque<AirPlane> urgent = r.urgentQueue();          // 1) 긴급도 우선
         if (urgent != null) return pollLanding(urgent);
 
         int landing = r.landingSize();
-        if (landing == 0 && r.takeoffQueue.isEmpty()) return null;
-        if (landing >= r.takeoffQueue.size())                   // 2) 착륙
+        if (landing == 0 && r.takeoffQueue().isEmpty()) return null;
+        if (landing >= r.takeoffQueue().size())                   // 2) 착륙
             return pollLanding(pickLandingQueue(r));
-        return r.takeoffQueue.poll();                           // 3) 이륙
+        return r.takeoffQueue().poll();                           // 3) 이륙
     }
 
     /** 같은 활주로의 착륙 큐 2개 중 하나 (비어 있지 않은 큐가 있을 때만 호출) */
     protected ArrayDeque<AirPlane> pickLandingQueue(Runway r) {
-        ArrayDeque<AirPlane> a = r.landingQueue.get(0), b = r.landingQueue.get(1);
+        ArrayDeque<AirPlane> a = r.landingQueues().get(0), b = r.landingQueues().get(1);
         return a.size() >= b.size() ? a : b;
     }
 

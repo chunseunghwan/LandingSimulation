@@ -1,0 +1,26 @@
+// core: 게임과 시뮬레이션 로직. pixeltower.model/policy/sim 패키지는 libGDX를 쓰지 않는다.
+apply plugin: 'java-library'
+dependencies {
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'failed'; exceptionFormat 'full' }
+}
+
+// 콘솔 실행기: gradlew core:simulate --args="lru 100"
+['simulate': 'Simulate', 'compare': 'Compare', 'ablation': 'Ablation'].each { name, cls ->
+    tasks.register(name, JavaExec) {
+        group = 'application'
+        description = "pixeltower.sim.$cls 실행"
+        mainClass = "pixeltower.sim.$cls"
+        classpath = sourceSets.main.runtimeClasspath
+        jvmArgs '-Dstdout.encoding=UTF-8'
+    }
+}
