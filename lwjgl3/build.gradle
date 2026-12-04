@@ -1,5 +1,21 @@
-// lwjgl3: 데스크톱 런처 (Task 3에서 채움)
+// lwjgl3: 데스크톱 런처. LWJGL3 = 창·OpenGL·입력·사운드를 담당하는 데스크톱 백엔드
 apply plugin: 'application'
+
 dependencies {
     implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    // 네이티브 라이브러리 (Windows/Linux/macOS용 .dll/.so/.dylib가 jar 안에 들어 있음)
+    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+
+application {
+    mainClass = 'pixeltower.lwjgl3.Lwjgl3Launcher'
+}
+
+// 에셋을 classpath에 포함 → jar/exe 안에서도 Gdx.files.internal로 읽힌다
+sourceSets.main.resources.srcDirs += [rootProject.file('assets')]
+
+tasks.named('run') {
+    workingDir = rootProject.file('assets')
 }
