@@ -65,7 +65,7 @@ public class NineButton {
 
         font.setColor(enabled ? Color.WHITE : new Color(0.3f, 0.32f, 0.4f, 1f));
         // BitmapFont.draw의 y는 글자 윗선(대문자 높이) 기준 → 버튼 세로 가운데에 맞춘다
-        float ty = Math.round(by + (th + font.getCapHeight()) / 2f) + (down ? -1 : 0);
+        float ty = Math.round(by + (th + font.getCapHeight()) / 2f) - 1 + (down ? -1 : 0);   // 한글은 대문자보다 1px 높다
         font.draw(batch, label, x, ty, w, Align.center, false);
         font.setColor(Color.WHITE);
     }

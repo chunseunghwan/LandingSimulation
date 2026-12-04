@@ -12,7 +12,11 @@ import pixeltower.render.Art;
 import pixeltower.render.Fonts;
 import pixeltower.render.PixelScreenViewport;
 import pixeltower.render.Pointer;
+import pixeltower.screen.BaseScreen;
+import pixeltower.screen.LiveCompareScreen;
 import pixeltower.screen.MainMenuScreen;
+import pixeltower.screen.ReportScreen;
+import pixeltower.screen.SimulationMenuScreen;
 
 import java.util.zip.Deflater;
 
@@ -35,6 +39,7 @@ public class PixelTowerGame extends Game {
     private PixelScreenViewport viewport;
     private Pointer pointer;
     private int frame;
+    private float shotWait;
 
     public PixelTowerGame() { this(LaunchOptions.normal()); }
     public PixelTowerGame(LaunchOptions options) { this.options = options; }
@@ -57,6 +62,11 @@ public class PixelTowerGame extends Game {
      */
     protected Screen screenFor(String name) {
         return switch (name == null ? "menu" : name) {
+            case "sim" -> new SimulationMenuScreen(this);
+            case "report" -> new ReportScreen(this, "run");
+            case "report-compare" -> new ReportScreen(this, "compare");
+            case "live" -> new LiveCompareScreen(this, "live");
+            case "live-done" -> new LiveCompareScreen(this, "live-done");
             default -> new MainMenuScreen(this);
         };
     }
@@ -72,10 +82,21 @@ public class PixelTowerGame extends Game {
     public void render() {
         super.render();          // 현재 Screen.render(delta)
         pointer.endFrame();
-        if (options.screenshot() && ++frame >= Math.max(1, options.frames())) {
+        if (options.screenshot() && screenshotReady() && ++frame >= Math.max(1, options.frames())) {
             saveScreenshot(options.screenshotPath());
             Gdx.app.exit();
         }
+    }
+
+    /** 화면이 검증 상태를 준비했는지. 20초가 지나도 준비되지 않으면 그대로 찍는다 (멈춤 방지) */
+    private boolean screenshotReady() {
+        shotWait += Gdx.graphics.getDeltaTime();
+        boolean ready = !(getScreen() instanceof BaseScreen b) || b.readyForScreenshot();
+        if (!ready && shotWait > 20f) {
+            Gdx.app.error("PixelTower", "screen not ready after 20s, saving anyway");
+            return true;
+        }
+        return ready;
     }
 
     @Override

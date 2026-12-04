@@ -1,6 +1,7 @@
 package pixeltower.render;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Disposable;
 
@@ -13,6 +14,19 @@ import java.util.Map;
  */
 public class Art implements Disposable {
     private final Map<String, Texture> cache = new HashMap<>();
+    private Texture white;
+
+    /** 1×1 흰 텍스처: batch.setColor로 색을 입혀 사각형(패널·막대·그래프 점)을 그릴 때 사용 */
+    public Texture white() {
+        if (white == null) {
+            Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+            pm.setColor(1, 1, 1, 1);
+            pm.fill();
+            white = new Texture(pm);
+            pm.dispose();
+        }
+        return white;
+    }
 
     public Texture tex(String path) {
         return cache.computeIfAbsent(path, p -> {
@@ -26,5 +40,7 @@ public class Art implements Disposable {
     public void dispose() {
         cache.values().forEach(Texture::dispose);
         cache.clear();
+        if (white != null) white.dispose();
+        white = null;
     }
 }

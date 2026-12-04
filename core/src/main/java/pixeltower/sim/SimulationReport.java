@@ -13,7 +13,7 @@ import java.util.function.Supplier;
  *  - 주기적으로 (a) 각 큐의 내용 (b) 평균 이륙 대기 (c) 평균 착륙 대기 (d) 착륙 시 남은 제한시간 평균
  *  - 완료 후 (a) 긴급 착륙 수·비율 (b) 사고 수·비율
  *
- * 콘솔(Simulate)과 GUI(SimulationPanel)가 같은 출력을 쓴다.
+ * 콘솔(Simulate)과 게임의 시뮬레이션 모드(ReportScreen)가 같은 출력을 쓴다.
  * 도착은 1~steps 시간 동안만 일어나고, 그 뒤에는 큐에 남은 비행기를 모두 처리할 때까지 진행한다
  * (모든 비행기가 착륙·이륙·사고 중 하나로 끝나야 비율이 의미 있으므로).
  */
@@ -110,44 +110,59 @@ public final class SimulationReport {
         out.printf("최대 큐 길이: 착륙 큐 %d, 이륙 큐 %d%n", s.getMaxLandingQueue(), s.getMaxTakeoffQueue());
     }
 
-    /** 같은 도착으로 Baseline과 LRU를 조용히 실행해 비교표 출력 */
-    public static void compare(Options o, PrintStream out) {
+    /** 비교표 지표 하나: 이름과 통계에서 값 꺼내는 방법 */
+    public record Metric(String label, java.util.function.ToDoubleFunction<Statistics> f) {
+        public double value(Statistics s) { return f.applyAsDouble(s); }
+    }
+
+    /** 비교표·CSV·실시간 비교 결과가 함께 쓰는 9개 지표 */
+    public static final List<Metric> METRICS = List.of(
+            new Metric("평균 이륙 대기 시간", Statistics::avgTakeoffWait),
+            new Metric("평균 착륙 대기 시간", Statistics::avgLandingWait),
+            new Metric("착륙 시 평균 잔여 제한시간", Statistics::avgRemainLimit),
+            new Metric("긴급 착륙 수", s -> s.getEmergencies()),
+            new Metric("긴급 착륙 비율(%)", Statistics::emergencyRate),
+            new Metric("사고 수", s -> s.getCrashes()),
+            new Metric("사고 비율(%)", Statistics::crashRate),
+            new Metric("최대 착륙 큐 길이", s -> s.getMaxLandingQueue()),
+            new Metric("최대 이륙 큐 길이", s -> s.getMaxTakeoffQueue()));
+
+    /** 같은 도착으로 Baseline과 LRU를 조용히 실행한 통계 (키: 알고리즘 이름, 순서 유지) */
+    public static Map<String, Statistics> compareStats(Options o) {
         List<Supplier<SchedulingPolicy>> policies = List.of(BaselinePolicy::new, LruPolicy::new);
-        List<String> names = new ArrayList<>();
-        List<Statistics> stats = new ArrayList<>();
+        Map<String, Statistics> result = new LinkedHashMap<>();
         PrintStream silent = new PrintStream(PrintStream.nullOutputStream());
         for (Supplier<SchedulingPolicy> p : policies) {
             SchedulingPolicy policy = p.get();
-            names.add(policy.name());
-            stats.add(run(o, policy, silent));
+            result.put(policy.name(), run(o, policy, silent));
         }
+        return result;
+    }
 
+    /** 같은 도착으로 Baseline과 LRU를 조용히 실행해 비교표 출력 */
+    public static void compare(Options o, PrintStream out) {
+        printCompareTable(o, compareStats(o), out);
+    }
+
+    /** 이미 계산된 비교 통계로 비교표 출력 */
+    public static void printCompareTable(Options o, Map<String, Statistics> m, PrintStream out) {
+        List<String> names = new ArrayList<>(m.keySet());
+        List<Statistics> stats = new ArrayList<>(m.values());
         out.println("================ 알고리즘 비교: Baseline vs LRU ================");
         out.printf("시뮬레이션 시간: 1~%d | 두 알고리즘에 같은 도착 비행기를 입력%n", o.steps);
         printConditions(o, out);
         out.println();
         out.printf("%s %12s %12s %s%n", pad("지표", LABEL_WIDTH), names.get(0), names.get(1), " ".repeat(8) + "차이");
-        row(out, "평균 이륙 대기 시간", stats, Statistics::avgTakeoffWait);
-        row(out, "평균 착륙 대기 시간", stats, Statistics::avgLandingWait);
-        row(out, "착륙 시 평균 잔여 제한시간", stats, Statistics::avgRemainLimit);
-        row(out, "긴급 착륙 수", stats, s -> s.getEmergencies());
-        row(out, "긴급 착륙 비율(%)", stats, Statistics::emergencyRate);
-        row(out, "사고 수", stats, s -> s.getCrashes());
-        row(out, "사고 비율(%)", stats, Statistics::crashRate);
-        row(out, "최대 착륙 큐 길이", stats, s -> s.getMaxLandingQueue());
-        row(out, "최대 이륙 큐 길이", stats, s -> s.getMaxTakeoffQueue());
-    }
-
-    private static void row(PrintStream out, String name, List<Statistics> s,
-                            java.util.function.ToDoubleFunction<Statistics> f) {
-        double a = f.applyAsDouble(s.get(0)), b = f.applyAsDouble(s.get(1));
-        out.printf("%s %12.2f %12.2f %+12.2f%n", pad(name, LABEL_WIDTH), a, b, b - a);
+        for (Metric metric : METRICS) {
+            double a = metric.value(stats.get(0)), b = metric.value(stats.get(1));
+            out.printf("%s %12.2f %12.2f %+12.2f%n", pad(metric.label(), LABEL_WIDTH), a, b, b - a);
+        }
     }
 
     private static final int LABEL_WIDTH = 28;
 
     /** 고정폭 글꼴에서 한글은 두 칸을 차지하므로 화면 폭 기준으로 공백을 채운다 */
-    static String pad(String s, int width) {
+    public static String pad(String s, int width) {
         int w = 0;
         for (char c : s.toCharArray()) w += (c >= 0x1100 && Character.UnicodeScript.of(c) == Character.UnicodeScript.HANGUL) ? 2 : 1;
         return s + " ".repeat(Math.max(0, width - w));
