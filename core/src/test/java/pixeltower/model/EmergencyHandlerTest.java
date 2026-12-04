@@ -21,6 +21,7 @@ class EmergencyHandlerTest {
         new AutoEmergencyHandler().handle(emergencies, rw, new BaselinePolicy(), new EmergencyContext() {
             public void land(AirPlane p, Runway r) { landed.add("R" + r.number() + "#" + p.id()); }
             public void crash(AirPlane p)          { crashed.add(p); }
+            public AirPlane goAround(Runway r)     { return null; }
         });
 
         assertEquals(3, landed.size());

@@ -10,6 +10,8 @@ public class AirPort {
     private final List<Runway> runwaysView = Collections.unmodifiableList(runways);
     private final Statistics stats = new Statistics();
     private final List<String> log = new ArrayList<>(); // 이번 시간에 일어난 일
+    private final List<Movement> movements = new ArrayList<>(); // 이번 시간의 활주로 이동 (일어난 순서)
+    private final List<Movement> movementsView = Collections.unmodifiableList(movements);
     private final Arrivals arrivals;
     private final SchedulingPolicy policy;
     private final EmergencyHandler emergencyHandler;
@@ -58,6 +60,7 @@ public class AirPort {
     public void step() {
         now++;
         log.clear();
+        movements.clear();
         for (Runway r : runways) r.reset();
 
         updateLimitTime();   // 1. 대기 중인 착륙기 제한 시간 감소
@@ -109,26 +112,42 @@ public class AirPort {
     }
 
     private void handleEmergency() {
+        int declareAt = emergencyHandler.declareAt();
         List<AirPlane> emergencies = new ArrayList<>();
         for (ArrayDeque<AirPlane> q : landingQueues()) {
             Iterator<AirPlane> it = q.iterator();
             while (it.hasNext()) {
                 AirPlane p = it.next();
-                if (p.limitTime == 0) { emergencies.add(p); it.remove(); }
+                if (p.limitTime <= declareAt) { emergencies.add(p); it.remove(); }
             }
         }
 
-        if (emergencies.isEmpty()) return;
+        if (emergencies.isEmpty() && !emergencyHandler.everyStep()) return;
         emergencyHandler.handle(emergencies, runwaysView, policy, new EmergencyContext() {
             @Override public void land(AirPlane p, Runway r) {
                 r.emergencyLand(p);
                 policy.onRunwayUsed(r);
                 stats.recordLanding(p, now, true);
+                movements.add(new Movement(r.number - 1, p, Movement.Kind.EMERGENCY_LAND));
                 log.add("R" + r.number + ": 긴급착륙 #" + p.id);
             }
             @Override public void crash(AirPlane p) {
                 stats.recordCrash();
                 log.add("사고! #" + p.id + " (활주로 없음)");
+            }
+            @Override public AirPlane goAround(Runway r) {
+                ArrayDeque<AirPlane> q = r.urgentQueue();
+                if (q == null)
+                    for (ArrayDeque<AirPlane> c : r.landingQueue) if (!c.isEmpty()) { q = c; break; }
+                if (q == null) return null;
+                AirPlane p = q.poll();
+                p.tick();
+                p.tick();
+                // 같은 시간에 다시 넘기지 않는다: 임계값 이하가 됐어도 다음 시간의 선언 단계에서 잡힌다
+                policy.chooseLandingQueue(landingQueues()).offer(p);
+                movements.add(new Movement(r.number - 1, p, Movement.Kind.GO_AROUND));
+                log.add("R" + r.number + ": 복행 #" + p.id);
+                return p;
             }
         });
     }
@@ -142,9 +161,11 @@ public class AirPort {
             policy.onRunwayUsed(r);
             if (p.id % 2 == 0) {                     // 짝수 = 착륙기
                 stats.recordLanding(p, now, false);
+                movements.add(new Movement(r.number - 1, p, Movement.Kind.LAND));
                 log.add("R" + r.number + ": 착륙 #" + p.id);
             } else {
                 stats.recordTakeoff(p, now);
+                movements.add(new Movement(r.number - 1, p, Movement.Kind.TAKEOFF));
                 log.add("R" + r.number + ": 이륙 #" + p.id);
             }
         }
@@ -185,6 +206,8 @@ public class AirPort {
 
     public boolean isIdle()      { return waitingLandings() == 0 && waitingTakeoffs() == 0; }
     public List<String> getLog() { return log; }
+    /** 이번 step의 활주로 이동 (읽기 전용, 일어난 순서: 긴급 처리 → 일반 처리) */
+    public List<Movement> movements() { return movementsView; }
     public Statistics getStats() { return stats; }
     public int getNow()          { return now; }
     public String policyName()   { return policy.name(); }
