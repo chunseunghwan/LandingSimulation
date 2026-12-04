@@ -144,16 +144,16 @@ class PolicyTest {
     @TestFactory
     List<DynamicTest> emergencyOrder() {
         List<DynamicTest> t = new ArrayList<>();
-        Runway[] rw = {new Runway(1, true), new Runway(2, true), new Runway(3, false)};
+        List<Runway> rw = List.of(new Runway(1, true), new Runway(2, true), new Runway(3, false));
         BaselinePolicy base = new BaselinePolicy();
         check(t, "Baseline 긴급 1대 → R3", Arrays.equals(base.emergencyOrder(rw, 1), new int[]{2}));
         check(t, "Baseline 긴급 5대 → R3,R1,R2 (최대 3)", Arrays.equals(base.emergencyOrder(rw, 5), new int[]{2, 0, 1}));
 
         LruPolicy lru = new LruPolicy();
         check(t, "LRU 긴급 1대 → R3", Arrays.equals(lru.emergencyOrder(rw, 1), new int[]{2}));
-        lru.onRunwayUsed(rw[0]);                                // R1을 최근에 사용
+        lru.onRunwayUsed(rw.get(0));                                // R1을 최근에 사용
         check(t, "LRU 긴급 2대 → R3, 오래 안 쓴 R2", Arrays.equals(lru.emergencyOrder(rw, 2), new int[]{2, 1}));
-        lru.onRunwayUsed(rw[1]);                                // 이제 R1이 더 오래됨
+        lru.onRunwayUsed(rw.get(1));                                // 이제 R1이 더 오래됨
         check(t, "LRU 긴급 3대 → R3, R1, R2", Arrays.equals(lru.emergencyOrder(rw, 3), new int[]{2, 0, 1}));
         return t;
     }

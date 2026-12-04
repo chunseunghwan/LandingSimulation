@@ -13,20 +13,20 @@ import java.util.*;
 public interface SchedulingPolicy {
     String name();
 
-    /** 새 착륙기를 넣을 큐 (후보: 착륙 큐 4개) */
+    /** 새 착륙기를 넣을 큐 (후보: 모든 착륙 큐, 과제 구성에서 4개) */
     ArrayDeque<AirPlane> chooseLandingQueue(List<ArrayDeque<AirPlane>> queues);
 
-    /** 새 이륙기를 넣을 큐 (후보: 이륙 큐 3개) */
+    /** 새 이륙기를 넣을 큐 (후보: 모든 이륙 큐, 과제 구성에서 3개) */
     ArrayDeque<AirPlane> chooseTakeoffQueue(List<ArrayDeque<AirPlane>> queues);
 
     /** 활주로 r의 이번 시간 일반 처리: 자기 큐의 앞에서 하나 꺼내 반환, 없으면 null */
     AirPlane serve(Runway r);
 
     /**
-     * 긴급착륙에 쓸 활주로 인덱스 순서 (runways 배열 기준).
-     * 길이는 min(count, 3). 1대면 반드시 R3(인덱스 2)부터.
+     * 긴급착륙에 쓸 활주로 인덱스 순서 (runways 목록 기준).
+     * 길이는 min(count, 활주로 수). 이륙 전용 활주로(번호 순)가 항상 먼저 (과제: 1대면 R3).
      */
-    int[] emergencyOrder(Runway[] runways, int count);
+    int[] emergencyOrder(List<Runway> runways, int count);
 
     /** 활주로가 (일반이든 긴급이든) 사용됐을 때 알림 */
     default void onRunwayUsed(Runway r) {}

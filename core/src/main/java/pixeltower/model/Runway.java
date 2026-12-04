@@ -8,19 +8,31 @@ public class Runway {
 
     final int number;
     final boolean canLand;
+    final boolean hasTakeoffQueue;
     final List<ArrayDeque<AirPlane>> landingQueue;
-    final ArrayDeque<AirPlane> takeoffQueue;
+    final ArrayDeque<AirPlane> takeoffQueue;   // hasTakeoffQueue=false면 항상 비어 있음
     boolean used;
 
+    /** 과제 구성용: 착륙 가능하면 착륙 큐 2개, 이륙 큐는 항상 1개 */
     public Runway(int number, boolean canLand) {
+        this(number, new RunwaySpec(canLand, canLand ? 2 : 0, true));
+    }
+
+    public Runway(int number, RunwaySpec spec) {
         this.number = number;
-        this.canLand = canLand;
-        this.landingQueue = canLand ? List.of(new ArrayDeque<>(), new ArrayDeque<>()) : List.of();
+        this.canLand = spec.canLand();
+        this.hasTakeoffQueue = spec.hasTakeoffQueue();
+        List<ArrayDeque<AirPlane>> qs = new ArrayList<>();
+        for (int i = 0; i < spec.landingQueues(); i++) qs.add(new ArrayDeque<>());
+        this.landingQueue = List.copyOf(qs);
         this.takeoffQueue = new ArrayDeque<>();
     }
 
     public int number()                              { return number; }
     public boolean canLand()                         { return canLand; }
+    public boolean hasTakeoffQueue()                 { return hasTakeoffQueue; }
+    /** 이번 단위 시간에 이미 사용됐는지 (렌더러·긴급 핸들러용) */
+    public boolean used()                            { return used; }
     public List<ArrayDeque<AirPlane>> landingQueues() { return landingQueue; }
     public ArrayDeque<AirPlane> takeoffQueue()       { return takeoffQueue; }
 

@@ -6,13 +6,13 @@ import java.util.*;
 
 
 public class AirPort {
-    private final Runway[] runways = {
-            new Runway(1, true), new Runway(2, true), new Runway(3, false)
-    };
+    private final List<Runway> runways = new ArrayList<>();
+    private final List<Runway> runwaysView = Collections.unmodifiableList(runways);
     private final Statistics stats = new Statistics();
     private final List<String> log = new ArrayList<>(); // 이번 시간에 일어난 일
     private final Arrivals arrivals;
     private final SchedulingPolicy policy;
+    private final EmergencyHandler emergencyHandler;
     private int now = 0;
 
     /** 도착 데이터 공급자: 무작위, 미리 생성된 계획(ArrivalPlan), 하드코딩 시나리오 */
@@ -44,8 +44,13 @@ public class AirPort {
     public AirPort()                                         { this(new RandomArrivals()); }
     public AirPort(Arrivals arrivals)                        { this(arrivals, new BaselinePolicy()); }
     public AirPort(Arrivals arrivals, SchedulingPolicy policy) {
+        this(arrivals, policy, AirportConfig.assignment(), new AutoEmergencyHandler());
+    }
+    public AirPort(Arrivals arrivals, SchedulingPolicy policy, AirportConfig config, EmergencyHandler emergencyHandler) {
         this.arrivals = arrivals;
         this.policy = policy;
+        this.emergencyHandler = emergencyHandler;
+        for (int i = 0; i < config.runways().size(); i++) runways.add(new Runway(i + 1, config.runways().get(i)));
         AirPlane.resetIds();   // 실행마다 id를 처음부터 → 정책끼리 같은 id
     }
 
@@ -92,7 +97,7 @@ public class AirPort {
 
     private List<ArrayDeque<AirPlane>> takeoffQueues() {
         List<ArrayDeque<AirPlane>> qs = new ArrayList<>();
-        for (Runway r : runways) qs.add(r.takeoffQueue);
+        for (Runway r : runways) if (r.hasTakeoffQueue) qs.add(r.takeoffQueue);
         return qs;
     }
 
@@ -113,20 +118,19 @@ public class AirPort {
             }
         }
 
-        int[] order = policy.emergencyOrder(runways, emergencies.size());
-        for (int k = 0; k < emergencies.size(); k++) {
-            AirPlane p = emergencies.get(k);
-            if (k < order.length) {
-                Runway r = runways[order[k]];
+        if (emergencies.isEmpty()) return;
+        emergencyHandler.handle(emergencies, runwaysView, policy, new EmergencyContext() {
+            @Override public void land(AirPlane p, Runway r) {
                 r.emergencyLand(p);
                 policy.onRunwayUsed(r);
                 stats.recordLanding(p, now, true);
                 log.add("R" + r.number + ": 긴급착륙 #" + p.id);
-            } else {
+            }
+            @Override public void crash(AirPlane p) {
                 stats.recordCrash();
                 log.add("사고! #" + p.id + " (활주로 없음)");
             }
-        }
+        });
     }
 
     private void serveRunways() {
@@ -157,7 +161,7 @@ public class AirPort {
         for (Runway r : runways) {
             for (int i = 0; i < r.landingQueue.size(); i++)
                 lines.add("R" + r.number + " 착륙큐" + (i + 1) + ": " + r.landingQueue.get(i));
-            lines.add("R" + r.number + " 이륙큐 : " + r.takeoffQueue);
+            if (r.hasTakeoffQueue) lines.add("R" + r.number + " 이륙큐 : " + r.takeoffQueue);
         }
         return lines;
     }
@@ -175,6 +179,9 @@ public class AirPort {
         for (Runway r : runways) n += r.takeoffQueue.size();
         return n;
     }
+
+    /** 활주로 목록 (읽기 전용, 렌더러용) */
+    public List<Runway> runways() { return runwaysView; }
 
     public boolean isIdle()      { return waitingLandings() == 0 && waitingTakeoffs() == 0; }
     public List<String> getLog() { return log; }

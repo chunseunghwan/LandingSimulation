@@ -11,13 +11,11 @@ import java.util.*;
  * 1) 배정 tie-break: 길이가 같은 큐 중 가장 오래 "배정받지" 않은 큐 (R1 큐1 쏠림 방지)
  * 2) 착륙 큐 선택: 같은 활주로의 착륙 큐 2개 중 가장 오래 "서비스받지" 못한 큐 (기아 방지)
  *    단, 임계값 이하 선두가 있으면 그쪽이 먼저 (긴급도 > LRU)
- * 3) 긴급 활주로: 1대는 명세대로 R3, 2대 이상이면 R3 다음 R1/R2 중 가장 오래 쓰지 않은 활주로부터
+ * 3) 긴급 활주로: 이륙 전용 활주로(과제 구성에서는 R3)가 먼저, 그다음 착륙 가능 활주로 중 가장 오래 쓰지 않은 활주로부터
  *
  * "시간"은 논리 시계(사건마다 1 증가)를 쓰며, 한 번도 쓰이지 않은 대상이 가장 오래된 것으로 본다.
  */
 public class LruPolicy extends BaselinePolicy {
-    private static final int R3 = 2;
-
     private long clock = 0;
     private final Map<Object, Long> lastAssigned = new IdentityHashMap<>();
     private final Map<Object, Long> lastServed = new IdentityHashMap<>();
@@ -73,17 +71,11 @@ public class LruPolicy extends BaselinePolicy {
 
     // 3) 긴급 활주로 순서
     @Override
-    public int[] emergencyOrder(Runway[] runways, int count) {
+    public int[] emergencyOrder(List<Runway> runways, int count) {
         if (!useEmergency) return super.emergencyOrder(runways, count);
-        int n = Math.min(count, runways.length);
-        if (n == 0) return new int[0];
-        List<Integer> others = new ArrayList<>();
-        for (int i = 0; i < runways.length; i++) if (i != R3) others.add(i);
-        others.sort(Comparator.comparingLong(i -> stamp(lastUsed, runways[i])));  // 안정 정렬: 동률이면 R1 먼저
-        int[] order = new int[n];
-        order[0] = R3;
-        for (int i = 1; i < n; i++) order[i] = others.get(i - 1);
-        return order;
+        List<Integer> landable = landableIndices(runways);
+        landable.sort(Comparator.comparingLong(i -> stamp(lastUsed, runways.get(i))));  // 안정 정렬: 동률이면 번호 순
+        return emergencyOrder(runways, count, landable);
     }
 
     @Override public void onRunwayUsed(Runway r) { lastUsed.put(r, ++clock); }
