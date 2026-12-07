@@ -140,6 +140,11 @@ public class PlayScreen extends BaseScreen {
             case ALREADY_ASSIGNED -> "이미 배정된 카드";
             case NO_SUCH_CARD -> "이미 처리된 카드";
             case NO_SUCH_RUNWAY -> "활주로가 아님";
+            case NO_SUCH_PLANE -> "이미 처리된 비행기";
+            case CANNOT_LAND_HERE -> "R" + (r + 1) + "는 이륙 전용";
+            case RUNWAY_CLOSED -> "R" + (r + 1) + " 폐쇄 중";
+            case HALTED -> "하이재킹 경보: 이착륙 정지";
+            case WRONG_RUNWAY -> "기체 결함기는 R1에만";
             case OK -> "";
         };
     }
@@ -148,9 +153,10 @@ public class PlayScreen extends BaseScreen {
 
     private void stepAndAnimate() {
         shift.step();
-        for (Movement m : shift.movements()) {
+        for (ScoreEvent e : shift.scoreEvents()) {
+            Movement m = e.movement();
             anims.add(new Anim(m, PlaneType.of(m.plane().id()), new float[1]));
-            int coins = shift.payout(m);
+            int coins = e.coins();
             if (coins > 0) {
                 float[] at = PlaneAnimator.payoutSpot(m.kind(), m.runwayIndex());
                 pops.add(new Pop(at[0], at[1], coins, new float[1]));
