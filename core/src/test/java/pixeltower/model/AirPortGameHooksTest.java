@@ -148,4 +148,97 @@ class AirPortGameHooksTest {
         assertTrue(ap.movements().isEmpty());
         assertThrows(UnsupportedOperationException.class, () -> ap.movements().clear());
     }
+
+    // ───────── 직접 처리 훅 (게임) ─────────
+
+    @Test
+    void clearLandsHeadOnLandableRunway() {
+        Recorder h = new Recorder(0, true);
+        AirPort ap = airport(scripted(Map.of(1, fill(8, 40)), Map.of()), h);
+        ap.step();                                       // R1·R2가 하나씩 착륙, 6대 남음
+        Runway r1 = ap.runways().get(0);
+        ArrayDeque<AirPlane> q = firstNonEmpty(r1);
+        AirPlane head = q.peek();
+        boolean[] ok = new boolean[1];
+        h.action = (rw, ctx) -> ok[0] = ctx.clear(rw.get(1), q);   // R1 큐 선두를 R2에
+        int landsBefore = ap.getStats().getLands();
+        ap.step();
+        assertTrue(ok[0]);
+        assertTrue(ap.movements().contains(new Movement(1, head, Movement.Kind.LAND)));
+        assertEquals(1, ap.movements().stream().filter(m -> m.runwayIndex() == 1).count(), "R2는 한 번만");
+        assertEquals(landsBefore + 2, ap.getStats().getLands());   // 직접 처리 + R1 일반 착륙
+        assertTrue(ap.getLog().contains("R2: 착륙 #" + head.id()));
+    }
+
+    @Test
+    void clearTakeoffOnTakeoffOnlyRunway() {
+        Recorder h = new Recorder(0, true);
+        AirPort ap = airport(scripted(Map.of(), Map.of(1, 6)), h);
+        ap.step();                                       // 3대 이륙, 3대 남음 (큐마다 1대)
+        ArrayDeque<AirPlane> q = ap.runways().get(0).takeoffQueue();
+        AirPlane head = q.peek();
+        assertNotNull(head);
+        boolean[] ok = new boolean[1];
+        h.action = (rw, ctx) -> ok[0] = ctx.clear(rw.get(2), q);
+        ap.step();
+        assertTrue(ok[0]);
+        assertTrue(ap.movements().contains(new Movement(2, head, Movement.Kind.TAKEOFF)));
+    }
+
+    @Test
+    void clearLandingOnTakeoffOnlyRunwayRefused() {
+        Recorder h = new Recorder(0, true);
+        AirPort ap = airport(scripted(Map.of(1, fill(8, 40)), Map.of()), h);
+        ap.step();
+        ArrayDeque<AirPlane> q = firstNonEmpty(ap.runways().get(0));
+        AirPlane head = q.peek();
+        boolean[] ok = {true};
+        int[] sizeAfter = new int[1];
+        h.action = (rw, ctx) -> { ok[0] = ctx.clear(rw.get(2), q); sizeAfter[0] = q.size(); };
+        int before = q.size();
+        ap.step();
+        assertFalse(ok[0]);
+        assertEquals(before, sizeAfter[0]);
+        assertTrue(ap.movements().stream().noneMatch(m -> m.runwayIndex() == 2 && m.plane() == head));
+    }
+
+    @Test
+    void clearOnUsedRunwayRefused() {
+        Recorder h = new Recorder(0, true);
+        AirPort ap = airport(scripted(Map.of(1, fill(8, 40)), Map.of()), h);
+        ap.step();
+        Runway r1 = ap.runways().get(0);
+        boolean[] ok = {false, true};
+        h.action = (rw, ctx) -> {
+            ok[0] = ctx.clear(rw.get(0), firstNonEmpty(rw.get(0)));
+            ArrayDeque<AirPlane> next = firstNonEmpty(rw.get(1));
+            ok[1] = ctx.clear(rw.get(0), next);
+        };
+        ap.step();
+        assertTrue(ok[0]);
+        assertFalse(ok[1]);
+    }
+
+    @Test
+    void goAroundWithZeroFuelLoss() {
+        Recorder h = new Recorder(0, true);
+        AirPort ap = airport(scripted(Map.of(1, fill(8, 30)), Map.of()), h);
+        ap.step();
+        AirPlane expected = firstNonEmpty(ap.runways().get(0)).peek();
+        int before = expected.limitTime();
+        AirPlane[] got = new AirPlane[1];
+        h.action = (rw, ctx) -> { if (got[0] == null) got[0] = ctx.goAround(rw.get(0), 0); };
+        ap.step();
+        assertSame(expected, got[0]);
+        assertEquals(before - 1, got[0].limitTime());    // step 시작 때의 1만 줄었다
+    }
+
+    @Test
+    void initialLimitKept() {
+        AirPlane p = AirPlane.landing(0, 20);
+        p.tick();
+        p.tick();
+        assertEquals(18, p.limitTime());
+        assertEquals(20, p.initialLimit());
+    }
 }

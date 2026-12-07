@@ -12,6 +12,7 @@ public class AirPlane {
     private static Ids shared = new Ids();   // 공항 없이 비행기를 만드는 테스트용
     final int id;
     final int arrivalTime;
+    final int initialLimit;
     int fuel, burnRate, limitTime;
 
     private AirPlane(int id, int arrivalTime, int fuel, int burnRate) {
@@ -20,6 +21,7 @@ public class AirPlane {
         this.fuel = fuel;
         this.burnRate = burnRate;
         this.limitTime = (burnRate > 0) ? fuel / burnRate : 0;
+        this.initialLimit = limitTime;
     }
 
     // 착륙기: 연료를 직접 지정 (하드코딩 시나리오용, 소모량 1)
@@ -45,6 +47,8 @@ public class AirPlane {
     public int id()            { return id; }
     public int arrivalTime()   { return arrivalTime; }
     public int limitTime()     { return limitTime; }
+    /** 도착 때의 제한 시간 (게임 연출용) */
+    public int initialLimit()  { return initialLimit; }
     public int fuel()          { return fuel; }
     public int burnRate()      { return burnRate; }
     public boolean isLanding() { return id % 2 == 0; }

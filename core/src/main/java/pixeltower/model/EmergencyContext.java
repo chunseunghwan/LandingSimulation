@@ -12,4 +12,13 @@ public interface EmergencyContext {
      * @return 복행한 비행기, 접근 중인 착륙기가 없으면 null
      */
     AirPlane goAround(Runway r);
+
+    /** goAround(r)와 같되 제한 시간을 fuelTicks만큼 줄인다 (게임: 자동 우회 업그레이드) */
+    default AirPlane goAround(Runway r, int fuelTicks) { return goAround(r); }
+
+    /**
+     * 게임의 직접 관제: 큐 q의 선두를 활주로 r에서 일반 처리한다 (착륙기는 착륙 가능 활주로에서만).
+     * r이 이번 시간에 이미 쓰였거나 q가 비었거나 착륙 불가면 아무것도 하지 않고 false.
+     */
+    default boolean clear(Runway r, java.util.ArrayDeque<AirPlane> q) { return false; }
 }

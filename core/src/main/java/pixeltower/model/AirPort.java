@@ -135,19 +135,26 @@ public class AirPort {
                 stats.recordCrash();
                 log.add("사고! #" + p.id + " (활주로 없음)");
             }
-            @Override public AirPlane goAround(Runway r) {
+            @Override public AirPlane goAround(Runway r) { return goAround(r, 2); }
+            @Override public AirPlane goAround(Runway r, int fuelTicks) {
                 ArrayDeque<AirPlane> q = r.urgentQueue();
                 if (q == null)
                     for (ArrayDeque<AirPlane> c : r.landingQueue) if (!c.isEmpty()) { q = c; break; }
                 if (q == null) return null;
                 AirPlane p = q.poll();
-                p.tick();
-                p.tick();
+                for (int i = 0; i < fuelTicks; i++) p.tick();
                 // 같은 시간에 다시 넘기지 않는다: 임계값 이하가 됐어도 다음 시간의 선언 단계에서 잡힌다
                 policy.chooseLandingQueue(landingQueues()).offer(p);
                 movements.add(new Movement(r.number - 1, p, Movement.Kind.GO_AROUND));
                 log.add("R" + r.number + ": 복행 #" + p.id);
                 return p;
+            }
+            @Override public boolean clear(Runway r, ArrayDeque<AirPlane> q) {
+                AirPlane p = q.peek();
+                if (r.used || p == null || (p.isLanding() && !r.canLand)) return false;
+                q.poll();
+                record(r, p);
+                return true;
             }
         });
     }
@@ -157,17 +164,22 @@ public class AirPort {
             if (r.used) continue;
             AirPlane p = policy.serve(r);
             if (p == null) continue;
-            r.used = true;
-            policy.onRunwayUsed(r);
-            if (p.id % 2 == 0) {                     // 짝수 = 착륙기
-                stats.recordLanding(p, now, false);
-                movements.add(new Movement(r.number - 1, p, Movement.Kind.LAND));
-                log.add("R" + r.number + ": 착륙 #" + p.id);
-            } else {
-                stats.recordTakeoff(p, now);
-                movements.add(new Movement(r.number - 1, p, Movement.Kind.TAKEOFF));
-                log.add("R" + r.number + ": 이륙 #" + p.id);
-            }
+            record(r, p);
+        }
+    }
+
+    /** 활주로 r에서 비행기 p 일반 처리 (자동 관제든 직접 관제든): 사용 표시·정책 알림·통계·기록 */
+    private void record(Runway r, AirPlane p) {
+        r.used = true;
+        policy.onRunwayUsed(r);
+        if (p.id % 2 == 0) {                     // 짝수 = 착륙기
+            stats.recordLanding(p, now, false);
+            movements.add(new Movement(r.number - 1, p, Movement.Kind.LAND));
+            log.add("R" + r.number + ": 착륙 #" + p.id);
+        } else {
+            stats.recordTakeoff(p, now);
+            movements.add(new Movement(r.number - 1, p, Movement.Kind.TAKEOFF));
+            log.add("R" + r.number + ": 이륙 #" + p.id);
         }
     }
 

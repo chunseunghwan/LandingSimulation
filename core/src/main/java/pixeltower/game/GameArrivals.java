@@ -43,7 +43,7 @@ public final class GameArrivals implements AirPort.Arrivals {
 
     private int uniform(int lo, int hi) { return lo + rand.nextInt(hi - lo + 1); }
 
-    /** Knuth 알고리즘: 균등 난수를 곱해 e^−λ 아래로 내려갈 때까지 센다 */
+    /** Knuth 알고리즘: 균등 난수를 곱해 e^−λ 아래로 내려갈 때까지 센다 만들어 잠사*/
     private int poisson(double lambda) {
         double limit = Math.exp(-lambda), p = 1;
         int k = 0;
