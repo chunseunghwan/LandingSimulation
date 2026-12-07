@@ -296,14 +296,18 @@ public final class Tower {
         return best;
     }
 
-    /** 알고리즘 0·1: 먼저 온 순서 (FIFO). 2: 긴급·연료 적은 착륙기 먼저 */
+    /** 알고리즘 0·1: 먼저 온 순서 (FIFO). 2: 긴급 먼저, 그다음 실패까지 남은 시간(연료·대기)이 짧은 순 */
     private boolean staffBefore(Plane a, Plane x) {
         if (s.algorithm >= 2) {
             if (a.emergency != x.emergency) return a.emergency;
-            if (a.landing && x.landing && a.fuel != x.fuel) return a.fuel < x.fuel;
+            double ta = timeLeft(a), tx = timeLeft(x);
+            if (ta != tx) return ta < tx;
         }
         return a.arrivedAt < x.arrivedAt || (a.arrivedAt == x.arrivedAt && a.id < x.id);
     }
+
+    /** 회항·결항까지 남은 시간 */
+    public double timeLeft(Plane p) { return p.landing ? p.fuel : s.takeoffMaxWait - p.waited; }
 
     /** 플레이어가 선택한 비행기 (직원이 가져가지 않게), 없으면 −1 */
     public void reserve(int planeId) { reservedByPlayer = planeId; }

@@ -122,15 +122,53 @@ public class TowerScreen extends BaseScreen {
     }
 
     final NineButton nextDay = new NineButton("다음 날로 →", NineButton.Style.GREEN, 122, 1, 76, 14);
+    final NineButton shop = new NineButton("상점", NineButton.Style.BLUE, 3, 1, 40, 14);
+    final NineButton skills = new NineButton("능력치", NineButton.Style.BLUE, 46, 1, 46, 14);
+    static final float MASS_X = 304, MASS_Y = 14, MASS_R = 11;
 
     /** HUD 버튼. 입력을 먹었으면 true */
     boolean hud(float delta, Pointer p) {
         nextDay.enabled = career.canAdvance(b);
         if (nextDay.update(p) || (nextDay.enabled && p.keys().contains(Input.Keys.ENTER))) { advanceDay(); return true; }
-        return p.y() < 16 && (p.justPressed() || p.justReleased()) && nextDay.contains(p.x(), p.y());
+        if (shop.update(p) || p.keys().contains(Input.Keys.Q)) { openUpgrades(0); return true; }
+        if (skills.update(p) || p.keys().contains(Input.Keys.E)) { openUpgrades(1); return true; }
+        boolean onMass = Math.hypot(p.x() - MASS_X, p.y() - MASS_Y) <= MASS_R + 1;
+        if ((onMass && p.justReleased()) || p.keys().contains(Input.Keys.SPACE)) { mass(); return true; }
+        if (onMass && (p.justPressed() || p.down())) return true;
+        return p.y() < 16 && (p.justPressed() || p.justReleased());
     }
 
-    void onOverlayClosed(Overlay o) { }
+    void openUpgrades(int tab) {
+        selected = -1;
+        game.sfx().stop("siren");
+        game.sfx().play("click");
+        overlay = new UpgradeOverlay(this, tab);
+    }
+
+    void mass() {
+        if (frozen) return;
+        int n = tower.massClearance();
+        if (n < 0) {
+            game.sfx().play("buzz");
+            if (tower.stats().massLevel == 0) toast("일괄 관제는 능력치 #11에서 배운다", DIM);
+            else if (career.massUsed >= tower.massUsesPerDay()) toast("오늘 일괄 관제를 다 썼다", BAD);
+            return;
+        }
+        game.sfx().play("sweep");
+        game.sfx().play("fanfare");
+        shake(0.3f, 2);
+    }
+
+    void onOverlayClosed(Overlay o) {
+        if (o instanceof UpgradeOverlay u) {
+            rebuildLayout();
+            save();
+            if (u.promoted) {
+                game.sfx().play("stamp");
+                overlay = new TierUpOverlay(this, career.tier);
+            }
+        }
+    }
 
     private void input(float delta, Pointer p) {
         float dx = 0, dy = 0;
@@ -244,6 +282,7 @@ public class TowerScreen extends BaseScreen {
                     if (e.perfect()) { popups.add(new Popup("PERFECT", x, y + 16, GOOD, time, true)); game.sfx().play("perfect"); hitStop = 0.04f; }
                     if (rescue) { game.sfx().play("land"); shake(0.15f, 1); }
                     game.sfx().play("coin", 1 + 0.03f * Math.min(e.combo(), 20));
+                    if (e.runway() < 0) ghosts.add(new Ghost(typeOf(e.planeId()), at[0], at[1], at[2], time, 2));
                 }
                 case DIVERTED -> {
                     ghosts.add(new Ghost(typeOf(e.planeId()), at[0], at[1], at[2], time, 0));
@@ -537,8 +576,34 @@ public class TowerScreen extends BaseScreen {
         rect(batch, 0, 0, 320, 16, new Color(0.04f, 0.05f, 0.09f, 0.82f));
         nextDay.enabled = career.canAdvance(b);
         nextDay.draw(batch, game.art(), font);
+        shop.draw(batch, game.art(), font);
+        skills.draw(batch, game.art(), font);
+        if (career.sp > 0) {
+            rect(batch, skills.x + skills.w - 7, skills.y + 9, 7, 6, BAD);
+            small(batch, font, Integer.toString(career.sp), skills.x + skills.w - 7, skills.y + 15, 7, Align.center, Color.WHITE);
+        }
+        small(batch, font, "Q 상점 · E 능력치 · Space 일괄", 202, 9, 88, Align.left, DIM);
+        drawMassButton(batch, font);
         if (!nextDay.enabled) small(batch, font, "목표까지 " + (career.target(b) - career.dayProcessed) + "대", 122, 24, 76, Align.center, DIM);
         else if ((int) (time * 2) % 2 == 0) rect(batch, 122, 15, 76, 1, GOOD);
+    }
+
+    /** 일괄 관제 버튼: 원형 쿨다운 (점 24개), 남은 횟수 */
+    private void drawMassButton(SpriteBatch batch, BitmapFont font) {
+        Stats st = tower.stats();
+        boolean learned = st.massLevel > 0, ready = tower.massReady();
+        rect(batch, MASS_X - 9, MASS_Y - 9, 18, 18, ready ? new Color(0.9f, 0.75f, 0.2f, 1) : new Color(0.16f, 0.18f, 0.25f, 1));
+        rect(batch, MASS_X - 7, MASS_Y - 7, 14, 14, ready ? new Color(1f, 0.92f, 0.5f, 1) : new Color(0.1f, 0.11f, 0.16f, 1));
+        batch.draw(game.art().tex("icons/upgrade_expand.png"), MASS_X - 6, MASS_Y - 6, 12, 12);
+        double frac = !learned ? 0 : 1 - tower.massCooldown() / tower.massCooldownTotal();
+        for (int k = 0; k < 24; k++) {
+            double a = Math.PI / 2 - k * Math.PI * 2 / 24;
+            boolean lit = k < frac * 24;
+            rect(batch, MASS_X + (float) Math.cos(a) * MASS_R - 1, MASS_Y + (float) Math.sin(a) * MASS_R - 1, 2, 2,
+                    !learned ? new Color(0.25f, 0.27f, 0.35f, 1) : lit ? (ready ? GOLD : REP) : new Color(0.2f, 0.22f, 0.3f, 1));
+        }
+        if (learned) small(batch, font, (tower.massUsesPerDay() - career.massUsed) + "/" + tower.massUsesPerDay(), MASS_X - 30, MASS_Y + 17, 24, Align.right, ready ? GOLD : DIM);
+        if (ready && (int) (time * 3) % 2 == 0) rect(batch, MASS_X - 10, MASS_Y + 10, 20, 1, GOLD);
     }
 
     private void drawTooltip(SpriteBatch batch, BitmapFont font) {
@@ -616,6 +681,7 @@ public class TowerScreen extends BaseScreen {
     /** --screen=play 계열: 시드 1로 잠시 진행한 상태 (멈춤) */
     public static TowerScreen demo(PixelTowerGame game, String name) {
         Career c = Career.start(1);
+        if (name.equals("skills")) { c.skills.put(11, 2); c.skills.put(3, 3); }
         if (name.equals("play-big")) {
             c.tier = 4;
             for (int i = 0; i < 10; i++) c.runways.add(i % 3 == 2);
@@ -631,6 +697,9 @@ public class TowerScreen extends BaseScreen {
         DemoDriver.warmUp(s, name);
         s.frozen = true;
         if (name.equals("day-done")) { c.dayProcessed = Math.max(c.dayProcessed, 21); c.staff = 1; s.advanceDay(); }
+        if (name.equals("shop") || name.equals("skills")) { c.gold = 640; c.sp = 5; c.rep = 100; s.overlay = new UpgradeOverlay(s, name.equals("shop") ? 0 : 1); }
+        if (name.equals("tierup")) s.overlay = new TierUpOverlay(s, 1);
+        if (name.equals("demoted")) s.overlay = new DemotedOverlay(s, "일반 공항", 2);
         return s;
     }
 }
