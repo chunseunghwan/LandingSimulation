@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 근무 내내 플레이어가 스트립을 끌어 직접 관제하고(수당 ×2·콤보·PERFECT), 긴급 유형·사건·이벤트에 대응하며, 근무 사이 업그레이드·등급 승급으로 메가 허브까지 성장하는 게임.
+**Goal:** 근무 내내 플레이어가 스트립을 클릭해 직접 관제하고(수당 ×2·콤보·PERFECT), 긴급 유형·사건·이벤트에 대응하며, 근무 사이 업그레이드·등급 승급으로 메가 허브까지 성장하는 게임.
 
 **Architecture:** 모델(`pixeltower.model`)에는 직접 처리 훅(`EmergencyContext.clear`)과 복행 연료 인자만 더한다. 게임 규칙은 `pixeltower.game`(libGDX 없음, JUnit): `PlayerEmergencyHandler`가 긴급 카드 + 스트립 예약을 함께 맡고, `AutoController`가 알고리즘을 감싸 지연·폐쇄·정지를 걸며, `Shift`가 수당·콤보·사건·이벤트를 계산한다. 커리어(업그레이드·등급·저장)는 `Loadout`(한 근무의 수치 묶음)을 만들어 `Shift`에 넘긴다. 화면은 그리기와 입력만.
 
@@ -17,16 +17,16 @@
 - 1틱 = 게임 내 1분, 근무 480틱, 1틱 0.75초, 프레임당 최대 1틱 (슬로모션 중 틱 길이 ×3).
 - 내부 해상도 320×180, Nearest, 한글 Galmuri. libGDX 개념은 짧은 주석으로.
 - 게임 랜덤은 `Shift`에 주입한 시드 하나에서 (같은 시드 + 같은 입력 → 같은 근무).
-- 잘못 놓기는 거절(메시지)이지 사고가 아니다. 사고 = 긴급 카운트다운 0 (설계 §4.1).
+- 잘못 배정은 거절(메시지)이지 사고가 아니다. 사고 = 긴급 카운트다운 0 (설계 §4.1).
 - 커밋 꼬리말 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, 브랜치 `feature/lru-simulation`.
 - 활주로 중심선 y (내부 좌표, 위→아래 = R1→Rn): 3개 `{122,105,85}`, 4개 `{124,112,98,83}`, 5개 `{125,115,105,93,81}`, 6개 `{126,118,109,100,90,80}`, 8개 `{127,121,115,108,101,94,86,79}`.
 
 ## Review Focus
 
-1. **집은 사이 자동 관제가 그 비행기를 먼저 처리함:** 놓는 순간 `NO_SUCH_PLANE`으로 조용히 거절, 다른 비행기가 끌려가지 않음 → Task 3 `clearOfPlaneNoLongerHeadIsRejected`.
+1. **집은 사이 자동 관제가 그 비행기를 먼저 처리함:** 활주로를 클릭하는 순간 `NO_SUCH_PLANE`으로 조용히 거절·집기 해제, 다른 비행기가 배정되지 않음 → Task 3 `clearOfPlaneNoLongerHeadIsRejected`.
 2. **예약했는데 다음 틱 전에 자동이 처리(같은 틱 serve 순서):** 예약된 활주로는 자동이 쓰지 않고, 예약 비행기는 그 활주로가 아닌 다른 활주로의 자동 처리로도 빠지지 않아야 한다 → Task 3 `reservedPlaneIsNotTakenByAuto`.
 3. **화재 활주로에 이미 예약된 스트립이 있는 상태에서 화재 착륙:** 같은 틱 예약은 유지되고 다음 틱부터 폐쇄 → Task 6 `closureStartsAfterLanding`.
-4. **보드가 비어 있을 때 클릭/드래그, 창 밖 드롭:** 아무 일 없음 → Task 5 `PlayLayoutTest.dropOutsideWindowIsNoRunway` 및 `stripAt` 빈 칸 −1.
+4. **집은 상태에서 창 밖·창틀·빈 칸 클릭:** 집기만 해제되고 배정 없음 → Task 5 `PlayLayoutTest.clickOutsideWindowIsNoRunway` 및 `stripAt` 빈 칸 null.
 5. **저장 파일이 깨졌거나 옛 형식:** 이어하기 비활성 + 새 커리어로 시작, 예외로 죽지 않음 → Task 10 `corruptSaveLoadsAsNull`.
 
 ---
@@ -124,10 +124,10 @@ tools/gen.py (에셋 추가), tools/gen_sounds.py (신규), assets/sounds/*.wav
 **Produces:**
 - `PlayLayout`: `static float[] runwayYs(int count)`(Global Constraints 표), `runwayAt(x, y, count)` = 유리창 안에서 가장 가까운 중심선, 거리 ≤ max(4, 반간격) (창 밖·창틀 위·콘솔 → −1). 스트립 칸: 왼쪽 열 x 6, 오른쪽 열 x 102, 폭 92, 높이 14, 행 y {52, 37, 22, 7}; `stripRect(col, row)`, `stripAt(x, y)` → `{col,row}` 또는 null. 하늘 카드: y 150, x = 8 + i·102, 최대 `skyCards`; `skyCardRect(i)`, `skyCardAt(x, y, n)`.
 - `PlaneAnimator.position(kind, runwayY, t)` (인덱스 대신 y).
-- PlayScreen: 끌기 + 클릭(누른 곳에서 떼면 "집기" 상태, 다음 클릭이 활주로면 배정, 다른 곳이면 취소). 스트립 색: 착륙 파랑(`strip_landing`), 이륙 초록(`strip_takeoff`), 경고 노랑 틴트, 예약됨 "→R2". 콤보 게이지(콘솔 오른쪽, `text_combo` + 숫자, 배율, 타이머 막대; 증가 시 흔들림). 직접 처리 팝업 "+44" 크게, PERFECT는 `text_perfect` 0.8초. 거절 메시지(`AssignResult` 한국어). HUD: 시계, 코인, 직접/전체 처리 수, 알고리즘 이름.
-- [ ] Step 1: `PlayLayoutTest` — `runwayYsForEachCount`(3·8개 값), `nearestRunwayWins`, `dropOutsideWindowIsNoRunway`, `stripAtGridAndGaps`, `skyCardAt`.
+- PlayScreen: 클릭만 (드래그 없음). 스트립/카드 클릭 = 집기(다른 것 클릭 = 바꿔 집기, 같은 것 = 해제), 집은 상태에서 활주로 클릭 또는 숫자키 1~8 = 배정, 빈 곳 클릭·Esc = 해제. 집은 동안 활주로마다 가능(초록)/불가(빨강) 띠, 마우스 아래 활주로 강조. 스트립 색: 착륙 파랑(`strip_landing`), 이륙 초록(`strip_takeoff`), 경고 노랑 틴트, 예약됨 "→R2". 콤보 게이지(콘솔 오른쪽, `text_combo` + 숫자, 배율, 타이머 막대; 증가 시 흔들림). 직접 처리 팝업 "+44" 크게, PERFECT는 `text_perfect` 0.8초. 거절 메시지(`AssignResult` 한국어). HUD: 시계, 코인, 직접/전체 처리 수, 알고리즘 이름.
+- [ ] Step 1: `PlayLayoutTest` — `runwayYsForEachCount`(3·8개 값), `nearestRunwayWins`, `clickOutsideWindowIsNoRunway`, `stripAtGridAndGaps`, `skyCardAt`.
 - [ ] Step 2–4: 실패 → 구현 → PASS.
-- [ ] Step 5: 스크린샷 `gradlew lwjgl3:run --args="--screenshot=<scratch>/p1.png --screen=play"`로 보드·카드·게이지 확인, `play-drag`도.
+- [ ] Step 5: 스크린샷 `gradlew lwjgl3:run --args="--screenshot=<scratch>/p1.png --screen=play"`로 보드·카드·게이지 확인, `play-select`(첫 카드를 집은 상태)도.
 - [ ] Step 6: 커밋 `플레이 화면: 스트립 보드·하늘 긴급 카드·콤보 게이지`.
 
 ## P2 — 긴급 유형 · 사건 · 이벤트
