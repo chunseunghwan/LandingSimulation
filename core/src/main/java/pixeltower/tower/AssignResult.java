@@ -9,6 +9,8 @@ public enum AssignResult {
     CANNOT_LAND,
     /** 폐쇄된 활주로 (강등·화재·잔해·측풍) */
     CLOSED,
+    /** 자동 배정: 쓸 수 있는 빈 활주로가 없다 (벌점 없음) */
+    NO_RUNWAY,
     /** 대기 중인 비행기가 아님 */
     NOT_WAITING
 }

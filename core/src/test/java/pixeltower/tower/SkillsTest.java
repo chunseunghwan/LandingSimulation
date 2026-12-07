@@ -54,14 +54,14 @@ class SkillsTest {
         Career c = Career.start(1);
         c.sp = 100;
         Skills.Skill large = Skills.byId(2);                 // 국내 공항부터
-        assertFalse(Skills.buy(c, large));
+        assertFalse(Skills.buy(b, c, large));
         c.tier = 1;
-        assertTrue(Skills.buy(c, large));
-        assertEquals(100 - large.cost(0), c.sp);
+        assertTrue(Skills.buy(b, c, large));
+        assertEquals(100 - large.cost(b, 0), c.sp);
         Skills.Skill radar = Skills.byId(27);
-        assertTrue(Skills.buy(c, radar));
-        assertFalse(Skills.buy(c, radar), "최대 1");
-        assertEquals(-1, Skills.cost(c, radar));
+        assertTrue(Skills.buy(b, c, radar));
+        assertFalse(Skills.buy(b, c, radar), "최대 1");
+        assertEquals(-1, Skills.cost(b, c, radar));
     }
 
     @Test

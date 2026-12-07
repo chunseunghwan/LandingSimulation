@@ -27,7 +27,7 @@ public class TowerScreen extends BaseScreen {
     static final Color TEXT = new Color(0.92f, 0.94f, 1f, 1f), DIM = new Color(0.6f, 0.64f, 0.75f, 1f),
             GOLD = new Color(1f, 0.84f, 0.3f, 1f), REP = new Color(0.55f, 0.85f, 1f, 1f),
             BAD = new Color(1f, 0.45f, 0.4f, 1f), GOOD = new Color(0.5f, 1f, 0.55f, 1f);
-    static final float DOUBLE_CLICK = 0.35f, PAN_SPEED = 140, DRAG_START = 3;
+    static final float PAN_SPEED = 140, DRAG_START = 3;
 
     final Balance b;
     final Career career;
@@ -36,9 +36,7 @@ public class TowerScreen extends BaseScreen {
     private final OrthographicCamera worldCam = new OrthographicCamera();
     private final Map<String, TextureRegion> regions = new HashMap<>();
     float camX, camY, time;
-    int selected = -1;
-    private int hover = -1, lastClickPlane = -1;
-    private float lastClickTime = -9;
+    int hover = -1;
     private boolean pressing, dragging;
     private float pressX, pressY, pressCamX, pressCamY;
     private float shakeTime, shakeAmp, hitStop, flash;
@@ -110,12 +108,7 @@ public class TowerScreen extends BaseScreen {
         input(delta, p);
         if (frozen) return;
         if (hitStop > 0) { hitStop -= delta; return; }
-        tower.reserve(selected);
         tower.update(Math.min(delta, 0.1f));
-        if (selected >= 0) {
-            Plane s = tower.plane(selected);
-            if (s == null || !s.waiting()) selected = -1;
-        }
         events();
         if (tower.planes().stream().anyMatch(Plane::emergency)) game.sfx().loop("siren");
         else game.sfx().stop("siren");
@@ -139,7 +132,6 @@ public class TowerScreen extends BaseScreen {
     }
 
     void openUpgrades(int tab) {
-        selected = -1;
         game.sfx().stop("siren");
         game.sfx().play("click");
         overlay = new UpgradeOverlay(this, tab);
@@ -180,11 +172,7 @@ public class TowerScreen extends BaseScreen {
         camY += dy * PAN_SPEED * delta - p.scroll() * 16;
         clampCam();
 
-        if (p.keys().contains(Input.Keys.ESCAPE)) {
-            if (selected >= 0) selected = -1;
-            else escape();
-        }
-        if (p.rightJustPressed()) selected = -1;
+        if (p.keys().contains(Input.Keys.ESCAPE)) escape();
 
         float wx = p.x() + camX, wy = p.y() + camY;
         Plane h = planeAt(wx, wy);
@@ -225,51 +213,33 @@ public class TowerScreen extends BaseScreen {
         return best;
     }
 
+    /** 비행기를 클릭하면 엔진이 고른 빈 활주로로 바로 보낸다. 비행기가 아니면 화재·잔해 클릭 */
     private void click(float wx, float wy) {
         Plane pl = planeAt(wx, wy);
-        if (pl != null) {
-            boolean dbl = pl.id() == lastClickPlane && time - lastClickTime < DOUBLE_CLICK;
-            lastClickPlane = pl.id();
-            lastClickTime = time;
-            if (dbl) {
-                int only = onlyFreeRunway(pl);
-                if (only >= 0) { assign(pl, only); return; }
-            }
-            selected = pl.id();
-            game.sfx().play("click");
-            return;
-        }
-        if (clickIncident(wx, wy)) return;
-        int r = layout.runwayAt(wx, wy);
-        if (r >= 0 && selected >= 0) {
-            Plane s = tower.plane(selected);
-            if (s != null) assign(s, r);
-            return;
-        }
-        selected = -1;
+        if (pl != null) { send(pl); return; }
+        clickIncident(wx, wy);
     }
 
-    /** 이 비행기가 쓸 수 있는 빈 활주로가 하나뿐이면 그 번호, 아니면 −1 (더블클릭 배정) */
-    int onlyFreeRunway(Plane pl) {
-        int found = -1;
-        for (int i = 0; i < tower.runways().size(); i++) {
-            if (!tower.usable(pl, i) || !tower.runwayFree(i)) continue;
-            if (found >= 0) return -1;
-            found = i;
-        }
-        return found;
-    }
-
-    private void assign(Plane pl, int r) {
-        AssignResult res = tower.assign(pl.id(), r);
+    private void send(Plane pl) {
+        AssignResult res = tower.autoAssign(pl.id());
         switch (res) {
-            case OK -> { selected = -1; game.sfx().play(pl.isLanding() ? "land" : "takeoff", 1.2f); }
-            case MISTAKE -> { selected = -1; shake(0.35f, 3); game.sfx().play("buzz"); }
-            case CANNOT_LAND -> { game.sfx().play("buzz"); toast("일반 착륙기는 이륙 전용 활주로에 내릴 수 없다", BAD); }
-            case CLOSED -> { game.sfx().play("buzz"); toast("폐쇄된 활주로", BAD); }
-            case NOT_WAITING -> selected = -1;
+            case OK -> {
+                game.sfx().play(pl.isLanding() ? "land" : "takeoff", 1.2f);
+                sentRunway = pl.runway();
+                sentTime = time;
+            }
+            case NO_RUNWAY -> {
+                game.sfx().play("buzz");
+                busyTime = time;
+                toast(pl.isLanding() && !pl.emergency() ? "빈 겸용 활주로가 없다 (착륙기는 이륙 전용에 못 내린다)" : "빈 활주로가 없다", BAD);
+            }
+            default -> game.sfx().play("buzz");
         }
     }
+
+    /** 방금 보낸 활주로 (초록 반짝), 빈 활주로가 없다고 거절한 순간 (사용 중 활주로 빨강 반짝) */
+    private int sentRunway = -1;
+    private float sentTime = -9, busyTime = -9;
 
     void events() {
         for (TowerEvent e : tower.drainEvents()) {
@@ -397,8 +367,9 @@ public class TowerScreen extends BaseScreen {
         float top = layout.runwayRect(layout.runways() - 1)[1] + WorldLayout.RUNWAY_H;
         rect(batch, WorldLayout.TAXI_X, WorldLayout.APRON_H, 7, top - WorldLayout.APRON_H, night ? new Color(0.24f, 0.25f, 0.29f, 1) : new Color(0.38f, 0.39f, 0.43f, 1));
         drawTerminal(batch);
-        Plane sel = selected >= 0 ? tower.plane(selected) : null;
-        for (int i = 0; i < layout.runways(); i++) drawRunway(batch, i, sel);
+        Plane hov = hover >= 0 ? tower.plane(hover) : null;
+        int preview = hov != null && hov.waiting() && hov.state() != Plane.State.INBOUND ? tower.bestRunway(hov) : -1;
+        for (int i = 0; i < layout.runways(); i++) drawRunway(batch, i, i == preview);
         // 홀딩 원
         for (Plane pl : tower.planes())
             if (pl.isLanding() && pl.state() == Plane.State.HOLDING) {
@@ -411,7 +382,7 @@ public class TowerScreen extends BaseScreen {
         // 이륙기(지상) 먼저, 공중의 착륙기는 위에
         List<Plane> order = new ArrayList<>(tower.planes());
         order.sort(Comparator.comparingDouble(pl -> pose(pl)[3]));
-        for (Plane pl : order) drawPlane(batch, pl, pl.id() == selected, pl.id() == hover);
+        for (Plane pl : order) drawPlane(batch, pl, false, pl.id() == hover);
         if (night) rect(batch, 0, 0, layout.width(), layout.height(), new Color(0.05f, 0.05f, 0.2f, 0.25f));
         drawWeather(batch);
     }
@@ -485,7 +456,7 @@ public class TowerScreen extends BaseScreen {
         }
     }
 
-    private void drawRunway(SpriteBatch batch, int i, Plane sel) {
+    private void drawRunway(SpriteBatch batch, int i, boolean preview) {
         float[] r = layout.runwayRect(i);
         Runway rw = i < tower.runways().size() ? tower.runway(i) : null;
         Texture tile = game.art().tex("top/runway.png"), end = game.art().tex("top/runway_end.png");
@@ -504,15 +475,16 @@ public class TowerScreen extends BaseScreen {
             }
             return;
         }
-        if (sel != null) {
-            float pulse = 0.25f + 0.15f * (float) Math.sin(time * 8);
-            if (!tower.usable(sel, i)) rect(batch, r[0], r[1], r[2], r[3], new Color(0, 0, 0, 0.45f));
-            else if (tower.runwayFree(i)) {
-                rect(batch, r[0], r[1], r[2], r[3], new Color(0.3f, 1f, 0.4f, pulse));
-                rect(batch, r[0], r[1] - 1, r[2], 1, GOOD);
-                rect(batch, r[0], r[1] + r[3], r[2], 1, GOOD);
-            } else rect(batch, r[0], r[1], r[2], r[3], new Color(1f, 0.25f, 0.2f, 0.35f));
+        if (preview) {                                   // 마우스를 올린 비행기가 갈 활주로
+            float pulse = 0.2f + 0.12f * (float) Math.sin(time * 8);
+            rect(batch, r[0], r[1], r[2], r[3], new Color(0.3f, 1f, 0.4f, pulse));
+            rect(batch, r[0], r[1] - 1, r[2], 1, GOOD);
+            rect(batch, r[0], r[1] + r[3], r[2], 1, GOOD);
         }
+        if (i == sentRunway && time - sentTime < 0.35f) {
+            float a = 0.5f * (1 - (time - sentTime) / 0.35f);
+            rect(batch, r[0], r[1], r[2], r[3], new Color(0.3f, 1f, 0.4f, a));
+        } else if (time - busyTime < 0.4f && rw.busy()) rect(batch, r[0], r[1], r[2], r[3], new Color(1f, 0.25f, 0.2f, 0.4f));
     }
 
     private void drawPlane(SpriteBatch batch, Plane pl, boolean sel, boolean hov) {
@@ -642,12 +614,9 @@ public class TowerScreen extends BaseScreen {
             small(batch, font, "COMBO " + tower.combo() + "  ×" + String.format("%.1f", tower.comboMultiplier()), 200, 163, 116, Align.right, new Color(1f, 0.85f, 0.3f, a));
             rect(batch, 260, 154, 56 * (float) tower.comboLeft(), 2, GOLD);
         }
-        // 선택 안내
-        Plane sel = selected >= 0 ? tower.plane(selected) : null;
-        if (sel != null) {
-            String what = sel.isLanding() ? (sel.emergency() ? "긴급 착륙기" : "착륙기") : "이륙기";
-            small(batch, font, sel.callsign() + " " + what + " — 초록 활주로를 클릭 (우클릭 취소)", 0, 30, 320, Align.center, GOOD);
-        }
+        // 처음 안내
+        if (career.day == 1 && career.dayProcessed < 3)
+            small(batch, font, "비행기를 클릭하면 비어 있는 활주로로 바로 보낸다", 0, 30, 320, Align.center, GOOD);
         drawTooltip(batch, font);
         drawOffscreenArrows(batch);
         drawRadar(batch);

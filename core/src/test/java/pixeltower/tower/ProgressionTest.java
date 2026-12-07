@@ -28,25 +28,30 @@ class ProgressionTest {
     }
 
     /** 욕심 많은 구매: 승급 > 직원 > 소티량 > 면세점 > 시설 > 활주로, 능력치는 싼 것부터 */
-    static void shop(Balance b, Career c) {
+    /** 골드로 산 개수를 돌려준다 (능력치는 매일 SP로 조금씩 사므로 세지 않는다) */
+    static int shop(Balance b, Career c) {
+        int count = 0;
         boolean bought = true;
         while (bought) {
             bought = false;
             for (Shop.Item i : new Shop.Item[]{Shop.Item.PROMOTE, Shop.Item.STAFF, Shop.Item.SORTIE, Shop.Item.DUTY_FREE,
                     Shop.Item.TERMINAL, Shop.Item.RUNWAY_MIXED})
-                if (Shop.buy(b, c, i)) { bought = true; break; }
+                if (Shop.buy(b, c, i)) { bought = true; count++; break; }
         }
         bought = true;
         while (bought) {
             bought = false;
             Skills.Skill cheapest = null;
             for (Skills.Skill k : Skills.ALL)
-                if (Skills.canBuy(c, k) && (cheapest == null || Skills.cost(c, k) < Skills.cost(c, cheapest))) cheapest = k;
-            if (cheapest != null) bought = Skills.buy(c, cheapest);
+                if (Skills.canBuy(b, c, k) && (cheapest == null || Skills.cost(b, c, k) < Skills.cost(b, c, cheapest))) cheapest = k;
+            if (cheapest != null) bought = Skills.buy(b, c, cheapest);
         }
+        return count;
     }
 
-    record Result(int[] dayReached, double[] hoursReached, double avgDayMinutes, int demotions) {}
+    /** buysAfterPromotion = 승급한 날의 평균 구매 수, buysOther = 나머지 날의 평균 (계단식 성장 확인) */
+    record Result(int[] dayReached, double[] hoursReached, double avgDayMinutes, int demotions,
+                  double buysAfterPromotion, double buysOther) {}
 
     static Result career(long seed, int maxDays) {
         Balance b = Balance.defaults();
@@ -57,7 +62,7 @@ class ProgressionTest {
         Arrays.fill(hours, -1);
         day[0] = 1; hours[0] = 0;
         double total = 0, dayTotal = 0;
-        int days = 0, demotions = 0, lastTier = 0;
+        int days = 0, demotions = 0, lastTier = 0, promoDays = 0, otherDays = 0, promoBuys = 0, otherBuys = 0;
         while (c.day <= maxDays && c.tier < 4) {
             Tower t = new Tower(b, c, seed * 1000 + c.day);
             double clock = 0, next = 0;
@@ -74,11 +79,15 @@ class ProgressionTest {
             days++;
             if (!c.canAdvance(b)) break;
             c.advanceDay(b, Stats.of(b, c));
-            shop(b, c);
+            int tierBefore = c.tier;
+            int n = shop(b, c);
+            if (c.tier > tierBefore) n += shop(b, c);          // 승급 직후 한 번 더 둘러본다
+            if (c.tier > tierBefore) { promoDays++; promoBuys += n; } else { otherDays++; otherBuys += n; }
             if (c.tier > lastTier) lastTier = c.tier;
             if (day[c.tier] < 0) { day[c.tier] = c.day; hours[c.tier] = total / 3600; }
         }
-        return new Result(day, hours, dayTotal / Math.max(1, days) / 60, demotions);
+        return new Result(day, hours, dayTotal / Math.max(1, days) / 60, demotions,
+                promoBuys / (double) Math.max(1, promoDays), otherBuys / (double) Math.max(1, otherDays));
     }
 
     @Test
@@ -100,11 +109,13 @@ class ProgressionTest {
     void careerProgressesAtAReasonablePace() {
         Result r = career(3, 400);
         String info = "도달 날짜 " + Arrays.toString(r.dayReached()) + " 시간 " + Arrays.toString(r.hoursReached())
-                + " 하루 평균 " + String.format("%.1f", r.avgDayMinutes()) + "분";
+                + " 하루 평균 " + String.format("%.1f", r.avgDayMinutes()) + "분"
+                + " 구매(승급한 날 " + String.format("%.1f", r.buysAfterPromotion()) + " / 다른 날 " + String.format("%.1f", r.buysOther()) + ")";
         System.out.println(info);
         assertTrue(r.dayReached()[1] > 0 && r.dayReached()[1] <= 10, "국내 공항: " + info);
         assertTrue(r.dayReached()[4] > 0, "메가 허브 도달: " + info);
         assertTrue(r.hoursReached()[4] >= 1 && r.hoursReached()[4] <= 12, "메가 허브까지 시간 (최적 봇 1~12시간): " + info);
         assertTrue(r.avgDayMinutes() >= 3 && r.avgDayMinutes() <= 6, "하루 3~6분: " + info);
+        assertTrue(r.buysAfterPromotion() >= 2 * r.buysOther(), "계단식: 승급 직후 몰아서 산다 " + info);
     }
 }

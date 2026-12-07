@@ -37,7 +37,7 @@ final class DemoDriver {
         s.events();
         if (name.equals("play-select") || name.equals("play-big")) {
             for (Plane p : t.planes())
-                if (p.isLanding() && p.state() == Plane.State.HOLDING) { s.selected = p.id(); break; }
+                if (p.isLanding() && p.state() == Plane.State.HOLDING) { s.hover = p.id(); break; }
         }
     }
 }

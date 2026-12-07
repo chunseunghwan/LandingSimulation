@@ -77,7 +77,7 @@ final class UpgradeOverlay implements TowerScreen.Overlay {
                 Shop.Item it = Shop.Item.values()[i];
                 ok = Shop.buy(b, c, it);
                 if (ok && it == Shop.Item.PROMOTE) { promoted = true; return true; }
-            } else ok = Skills.buy(c, skillsInCategory().get(i));
+            } else ok = Skills.buy(b, c, skillsInCategory().get(i));
             if (ok) { flash = time; flashIndex = i; s.game().sfx().play("buy"); s.tower.refresh(); }
             else s.game().sfx().play("buzz");
             return false;
@@ -145,14 +145,14 @@ final class UpgradeOverlay implements TowerScreen.Overlay {
         for (int i = 0; i < list.size(); i++) {
             Skills.Skill k = list.get(i);
             float[] r = card(i, top);
-            boolean can = Skills.canBuy(c, k);
+            boolean can = Skills.canBuy(b, c, k);
             drawCard(batch, r, i, can, k.id() == Skills.MASS);
             batch.draw(s.game().art().tex(k.icon()), r[0] + 3, r[1] + 3, 16, 16);
             int lv = c.skill(k.id());
             s.smallPublic(batch, "#" + k.id() + " " + k.nameKo(), r[0] + 22, r[1] + CARD_H - 2, 0, Align.left, TowerScreen.TEXT);
             s.smallPublic(batch, lv + "/" + k.maxLevel(), r[0] + 22, r[1] + CARD_H - 2, CARD_W - 26, Align.right, TowerScreen.DIM);
             s.smallPublic(batch, k.descKo(), r[0] + 22, r[1] + CARD_H - 9, 0, Align.left, TowerScreen.DIM);
-            int cost = Skills.cost(c, k);
+            int cost = Skills.cost(b, c, k);
             String price = cost < 0 ? "최대" : c.tier < k.unlockTier() ? b.tierNames[k.unlockTier()] + "부터" : cost + " SP";
             Color pc = can ? TowerScreen.GOOD : cost < 0 ? TowerScreen.DIM : TowerScreen.BAD;
             s.smallPublic(batch, price, r[0] + 22, r[1] + 7, CARD_W - 26, Align.right, pc);

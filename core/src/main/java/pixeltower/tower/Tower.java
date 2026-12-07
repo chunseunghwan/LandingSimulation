@@ -222,6 +222,36 @@ public final class Tower {
         return AssignResult.OK;
     }
 
+    /**
+     * 클릭 한 번 배정: 이 비행기가 쓸 수 있는 빈 활주로 중 가장 알맞은 곳으로 보낸다.
+     * 이륙기는 이륙 전용 먼저(겸용은 착륙기 몫으로 남김), 긴급 착륙기는 겸용 먼저.
+     * 같으면 직원 없는 활주로, 그다음 가장 오래 쉰 활주로. 없으면 NO_RUNWAY (벌점 없음).
+     */
+    public AssignResult autoAssign(int planeId) {
+        Plane p = plane(planeId);
+        if (p == null || !p.waiting()) return AssignResult.NOT_WAITING;
+        int r = bestRunway(p);
+        if (r < 0) return AssignResult.NO_RUNWAY;
+        return assign(planeId, r);
+    }
+
+    /** 자동 배정이 고를 활주로, 없으면 −1 */
+    public int bestRunway(Plane p) {
+        Runway best = null;
+        for (Runway r : runways) {
+            if (!usable(p, r.index) || r.occupant != null) continue;
+            if (best == null || better(p, r, best)) best = r;
+        }
+        return best == null ? -1 : best.index;
+    }
+
+    private boolean better(Plane p, Runway a, Runway x) {
+        if (a.takeoffOnly != x.takeoffOnly) return p.landing ? !a.takeoffOnly : a.takeoffOnly;
+        if (a.staffed != x.staffed) return !a.staffed;
+        if (a.lastUsed != x.lastUsed) return a.lastUsed < x.lastUsed;
+        return a.index < x.index;
+    }
+
     private void start(Plane p, Runway r, boolean staff) {
         p.staffHandled = staff;
         p.perfectStart = !staff && now - p.readyAt <= b.perfectTime;

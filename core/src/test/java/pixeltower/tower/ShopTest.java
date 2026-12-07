@@ -16,15 +16,6 @@ class ShopTest {
     }
 
     @Test
-    void costsGrowOneAndAHalfPerLevel() {
-        Career c = rich();
-        assertEquals(b.costTerminal, Shop.cost(b, c, Shop.Item.TERMINAL));
-        Shop.buy(b, c, Shop.Item.TERMINAL);
-        assertEquals(Math.round(b.costTerminal * 1.5), Shop.cost(b, c, Shop.Item.TERMINAL));
-        assertEquals(1_000_000 - b.costTerminal, c.gold);
-    }
-
-    @Test
     void runwaysCappedByTierAndTakeoffOnlyIsCheaper() {
         Career c = rich();
         assertEquals(Math.round(b.costRunway * b.takeoffRunwayDiscount), Shop.cost(b, c, Shop.Item.RUNWAY_TAKEOFF));

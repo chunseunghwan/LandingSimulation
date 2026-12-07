@@ -1,7 +1,8 @@
 package pixeltower.tower;
 
 /**
- * 골드 상점 (요청서 v2 §4.1·§5). 비용 = 기본값 × costGrowth^레벨.
+ * 골드 상점 (요청서 v2 §4.1·§5). 비용 = 구간별 계단식 곡선(Curve). 등급과 무관해서 승급 직후에는
+ * 수입이 뛰어 여러 개를 한꺼번에 산다(계단), 그 뒤로는 가파른 비용이 벽이 된다.
  * 승급은 평판(소모 안 함) + 골드(소모).
  */
 public final class Shop {
@@ -48,7 +49,7 @@ public final class Shop {
             case SORTIE -> b.costSortie;
             default -> 0;
         };
-        return (int) Math.round(base * Math.pow(b.costGrowth, Math.max(0, level(c, i))) * b.tierGoldMul[c.tier]);
+        return (int) Math.round(Curve.cost(base, level(c, i), b.costEarly, b.costLate, b.costSoft));
     }
 
     public static Block block(Balance b, Career c, Item i) {

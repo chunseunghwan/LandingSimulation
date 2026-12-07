@@ -32,9 +32,13 @@ public final class Balance {
     public int[] tierRunways = {3, 5, 7, 9, 12};
     public double[] tierRepMul = {1, 3, 10, 30, 100};
     public double[] tierGoldMul = {1, 2.5, 6, 15, 40};
-    // 상점 (비용 = 기본값 × costGrowth^레벨)
-    public double costGrowth = 1.5, takeoffRunwayDiscount = 0.6;
-    public int costRunway = 150, costTerminal = 120, costDutyFree = 200, costStaff = 250, costSortie = 100;
+    // 상점 비용 = 기본값 × costEarly^min(N, costSoft) × costLate^max(0, N − costSoft)  (구간별 계단식, 등급과 무관)
+    public double costEarly = 1.2, costLate = 1.6, takeoffRunwayDiscount = 0.6;
+    public int costSoft = 4;
+    public int costRunway = 120, costTerminal = 80, costDutyFree = 150, costStaff = 180, costSortie = 70;
+    // 능력치 SP 비용 = 기본값 × skillEarly^min(N, skillSoft) × skillLate^max(0, N − skillSoft)
+    public double skillEarly = 1.25, skillLate = 1.7;
+    public int skillSoft = 2;
     public int maxTerminal = 10, maxDutyFree = 5, maxSortie = 6, staffWage = 15;
     // 일괄 관제 (레벨 1..5)
     public int[] massCooldown = {120, 100, 80, 60, 45};
