@@ -8,7 +8,7 @@
   "mediumShare": 0.35, "largeShare": 0.15, "cargoFuelMul": 1.5,
 
   "goldSmall": 10, "goldMedium": 14, "goldLarge": 22, "goldCargo": 8, "rescueGold": 15,
-  "terminalGold": 0.2, "terminalRep": 0.1,
+  "terminalGold": 0.2, "terminalRep": 0.1, "dutyFreeRep": 0.15,
 
   "comboWindow": 8, "comboStep": 0.1, "comboCap": 2.0, "perfectTime": 3, "perfectBonus": 5,
 
@@ -27,7 +27,7 @@
 
   "costGrowth": 1.5, "takeoffRunwayDiscount": 0.6,
   "costRunway": 150, "costTerminal": 120, "costDutyFree": 200, "costStaff": 250, "costSortie": 100,
-  "maxTerminal": 10, "maxDutyFree": 5, "maxSortie": 8, "staffWage": 15,
+  "maxTerminal": 10, "maxDutyFree": 5, "maxSortie": 6, "staffWage": 15,
 
   "massCooldown": [120, 100, 80, 60, 45],
   "massUses": [1, 2, 2, 3, 3],

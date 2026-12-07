@@ -52,10 +52,10 @@ class ReputationTest {
     void dutyFreeAndTerminalBoostEveryGain() {
         Career c = Career.start(1);
         c.rep = 50;
-        c.dutyFree = 2;                             // +2 per gain
-        c.terminal = 5;                             // ×1.5
+        c.dutyFree = 4;                             // +60%
+        c.terminal = 4;                             // +40%
         Tower t = quiet(c);
-        assertEquals((int) Math.round((b.repNormal + 2) * 1.5), handleOne(t, false));
+        assertEquals(b.repRescue * 2, handleOne(t, true));
     }
 
     @Test

@@ -175,7 +175,7 @@ public final class Tower {
     }
 
     private int gainRep(int base) {
-        double v = (base + c.dutyFree) * b.tierRepMul[c.tier] * (1 + b.terminalRep * c.terminal);
+        double v = base * b.tierRepMul[c.tier] * (1 + b.terminalRep * c.terminal + b.dutyFreeRep * c.dutyFree);
         return applyRep((int) Math.round(v));
     }
 

@@ -14,7 +14,7 @@ public final class Balance {
     public double mediumShare = 0.35, largeShare = 0.15, cargoFuelMul = 1.5;
     // 골드
     public int goldSmall = 10, goldMedium = 14, goldLarge = 22, goldCargo = 8, rescueGold = 15;
-    public double terminalGold = 0.2, terminalRep = 0.1;
+    public double terminalGold = 0.2, terminalRep = 0.1, dutyFreeRep = 0.15;
     // 콤보·PERFECT
     public double comboWindow = 8, comboStep = 0.1, comboCap = 2.0, perfectTime = 3;
     public int perfectBonus = 5;
@@ -35,7 +35,7 @@ public final class Balance {
     // 상점 (비용 = 기본값 × costGrowth^레벨)
     public double costGrowth = 1.5, takeoffRunwayDiscount = 0.6;
     public int costRunway = 150, costTerminal = 120, costDutyFree = 200, costStaff = 250, costSortie = 100;
-    public int maxTerminal = 10, maxDutyFree = 5, maxSortie = 8, staffWage = 15;
+    public int maxTerminal = 10, maxDutyFree = 5, maxSortie = 6, staffWage = 15;
     // 일괄 관제 (레벨 1..5)
     public int[] massCooldown = {120, 100, 80, 60, 45};
     public int[] massUses = {1, 2, 2, 3, 3};

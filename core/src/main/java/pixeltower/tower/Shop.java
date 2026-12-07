@@ -11,7 +11,7 @@ public final class Shop {
         RUNWAY_MIXED("겸용 활주로", "활주로 +1 (이착륙)"),
         RUNWAY_TAKEOFF("이륙 전용 활주로", "활주로 +1 (이륙만, 싸다)"),
         TERMINAL("공항 시설 확대", "골드 +20%, 평판 획득 +10%"),
-        DUTY_FREE("면세점", "평판을 얻을 때마다 +1"),
+        DUTY_FREE("면세점", "평판 획득 +15%"),
         STAFF("직원 고용", "활주로 1개 자동 처리 (급여/일)"),
         SORTIE("소티량 증가", "비행기 도착 간격 ×0.8"),
         PROMOTE("공항 승급", "다음 등급으로");
@@ -48,7 +48,7 @@ public final class Shop {
             case SORTIE -> b.costSortie;
             default -> 0;
         };
-        return (int) Math.round(base * Math.pow(b.costGrowth, Math.max(0, level(c, i))));
+        return (int) Math.round(base * Math.pow(b.costGrowth, Math.max(0, level(c, i))) * b.tierGoldMul[c.tier]);
     }
 
     public static Block block(Balance b, Career c, Item i) {
