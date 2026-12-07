@@ -121,8 +121,14 @@ public class TowerScreen extends BaseScreen {
         else game.sfx().stop("siren");
     }
 
-    /** HUD 버튼 (다음 단계에서 상점·능력치·다음 날·일괄 관제가 붙는다). 입력을 먹었으면 true */
-    boolean hud(float delta, Pointer p) { return false; }
+    final NineButton nextDay = new NineButton("다음 날로 →", NineButton.Style.GREEN, 122, 1, 76, 14);
+
+    /** HUD 버튼. 입력을 먹었으면 true */
+    boolean hud(float delta, Pointer p) {
+        nextDay.enabled = career.canAdvance(b);
+        if (nextDay.update(p) || (nextDay.enabled && p.keys().contains(Input.Keys.ENTER))) { advanceDay(); return true; }
+        return p.y() < 16 && (p.justPressed() || p.justReleased()) && nextDay.contains(p.x(), p.y());
+    }
 
     void onOverlayClosed(Overlay o) { }
 
@@ -526,9 +532,13 @@ public class TowerScreen extends BaseScreen {
         }
     }
 
-    /** 아래 막대 (버튼은 다음 단계에서) */
+    /** 아래 막대: 버튼들 */
     void drawBottomBar(SpriteBatch batch, BitmapFont font) {
-        small(batch, font, "드래그·방향키: 화면 이동   Esc: 메뉴", 4, 8, 0, Align.left, DIM);
+        rect(batch, 0, 0, 320, 16, new Color(0.04f, 0.05f, 0.09f, 0.82f));
+        nextDay.enabled = career.canAdvance(b);
+        nextDay.draw(batch, game.art(), font);
+        if (!nextDay.enabled) small(batch, font, "목표까지 " + (career.target(b) - career.dayProcessed) + "대", 122, 24, 76, Align.center, DIM);
+        else if ((int) (time * 2) % 2 == 0) rect(batch, 122, 15, 76, 1, GOOD);
     }
 
     private void drawTooltip(SpriteBatch batch, BitmapFont font) {
@@ -579,6 +589,28 @@ public class TowerScreen extends BaseScreen {
     @Override
     public void hide() { game.sfx().stop("siren"); }
 
+    // 오버레이가 쓰는 그리기 도우미
+    void rectPublic(SpriteBatch batch, float x, float y, float w, float h, Color c) { rect(batch, x, y, w, h, c); }
+    void smallPublic(SpriteBatch batch, String text, float x, float yTop, float w, int align, Color c) {
+        small(batch, game.fonts().ui(), text, x, yTop, w, align, c);
+    }
+    BitmapFont font() { return game.fonts().ui(); }
+    PixelTowerGame game() { return game; }
+
+    /** 저장 (다음 날·승급·창 닫기). 스크린샷 모드에서도 임시 파일에만 쓴다 */
+    void save() {
+        try { game.saveStore().save(career); } catch (RuntimeException e) { toast("저장 실패: " + e.getMessage(), BAD); }
+    }
+
+    /** 다음 날로: SP·급여·보너스 정산, 저장, Day 완료 연출 */
+    void advanceDay() {
+        if (!career.canAdvance(b)) return;
+        Career.DaySummary sum = career.advanceDay(b, tower.stats());
+        save();
+        game.sfx().play("fanfare");
+        overlay = new DayOverlay(this, sum, (float) b.dayOverlaySeconds);
+    }
+
     // ================================================================ 스크린샷 검증
 
     /** --screen=play 계열: 시드 1로 잠시 진행한 상태 (멈춤) */
@@ -598,6 +630,7 @@ public class TowerScreen extends BaseScreen {
         TowerScreen s = new TowerScreen(game, c, Balance.defaults());
         DemoDriver.warmUp(s, name);
         s.frozen = true;
+        if (name.equals("day-done")) { c.dayProcessed = Math.max(c.dayProcessed, 21); c.staff = 1; s.advanceDay(); }
         return s;
     }
 }
