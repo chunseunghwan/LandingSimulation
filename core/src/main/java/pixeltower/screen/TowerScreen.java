@@ -1,0 +1,603 @@
+package pixeltower.screen;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.Align;
+import pixeltower.PixelTowerGame;
+import pixeltower.render.BalanceLoader;
+import pixeltower.render.NineButton;
+import pixeltower.render.Pointer;
+import pixeltower.render.WorldLayout;
+import pixeltower.tower.*;
+
+import java.util.*;
+
+/**
+ * 게임 모드 플레이 화면 (요청서 v2 §3). 위에서 본 공항을 마우스로 움직이며(빈 곳 드래그·방향키),
+ * 비행기를 클릭 → 초록 활주로를 클릭해 처리한다. 대기열 UI는 없다.
+ * 상점·능력치·Day 완료·강등은 이 화면 위의 오버레이 (열면 일시정지).
+ */
+public class TowerScreen extends BaseScreen {
+    static final Color TEXT = new Color(0.92f, 0.94f, 1f, 1f), DIM = new Color(0.6f, 0.64f, 0.75f, 1f),
+            GOLD = new Color(1f, 0.84f, 0.3f, 1f), REP = new Color(0.55f, 0.85f, 1f, 1f),
+            BAD = new Color(1f, 0.45f, 0.4f, 1f), GOOD = new Color(0.5f, 1f, 0.55f, 1f);
+    static final float DOUBLE_CLICK = 0.35f, PAN_SPEED = 140, DRAG_START = 3;
+
+    final Balance b;
+    final Career career;
+    Tower tower;
+    WorldLayout layout;
+    private final OrthographicCamera worldCam = new OrthographicCamera();
+    private final Map<String, TextureRegion> regions = new HashMap<>();
+    float camX, camY, time;
+    int selected = -1;
+    private int hover = -1, lastClickPlane = -1;
+    private float lastClickTime = -9;
+    private boolean pressing, dragging;
+    private float pressX, pressY, pressCamX, pressCamY;
+    private float shakeTime, shakeAmp, hitStop, flash;
+    private final List<Popup> popups = new ArrayList<>();
+    private final List<Ghost> ghosts = new ArrayList<>();
+    private final List<Toast> toasts = new ArrayList<>();
+    private final Map<Integer, float[]> lastPose = new HashMap<>();
+    /** 스크린샷 검증용: 상태를 멈춘다 */
+    boolean frozen;
+    Overlay overlay;
+
+    record Popup(String text, float x, float y, Color color, float born, boolean big) {}
+    record Ghost(PlaneType type, float x, float y, float heading, float born, int kind) {}
+    record Toast(String text, Color color, float born) {}
+
+    /** 화면 위 창: 열려 있으면 엔진이 멈춘다 */
+    interface Overlay {
+        /** true면 닫는다 */
+        boolean update(float delta, Pointer p);
+        void draw(SpriteBatch batch);
+    }
+
+    public TowerScreen(PixelTowerGame game, Career career) {
+        this(game, career, BalanceLoader.load());
+    }
+
+    TowerScreen(PixelTowerGame game, Career career, Balance balance) {
+        super(game);
+        this.b = balance;
+        this.career = career;
+        newTower();
+        centerOnRunways();
+    }
+
+    void newTower() {
+        tower = new Tower(b, career, career.seed + career.day * 7919L);
+        layout = new WorldLayout(career.runways.size());
+    }
+
+    /** 공항 구조(활주로 수)가 바뀌면 배치를 다시 만든다 */
+    void rebuildLayout() {
+        tower.refresh();
+        layout = new WorldLayout(career.runways.size());
+        clampCam();
+    }
+
+    private void centerOnRunways() {
+        camX = 0;
+        camY = 0;
+        clampCam();
+    }
+
+    private void clampCam() {
+        float[] c = layout.clampCamera(camX, camY);
+        camX = c[0];
+        camY = c[1];
+    }
+
+    // ================================================================ 갱신
+
+    @Override
+    protected void update(float delta, Pointer p) {
+        time += delta;
+        if (overlay != null) {
+            if (overlay.update(delta, p)) { Overlay o = overlay; overlay = null; onOverlayClosed(o); }
+            return;
+        }
+        if (hud(delta, p)) return;
+        input(delta, p);
+        if (frozen) return;
+        if (hitStop > 0) { hitStop -= delta; return; }
+        tower.reserve(selected);
+        tower.update(Math.min(delta, 0.1f));
+        if (selected >= 0) {
+            Plane s = tower.plane(selected);
+            if (s == null || !s.waiting()) selected = -1;
+        }
+        events();
+        if (tower.planes().stream().anyMatch(Plane::emergency)) game.sfx().loop("siren");
+        else game.sfx().stop("siren");
+    }
+
+    /** HUD 버튼 (다음 단계에서 상점·능력치·다음 날·일괄 관제가 붙는다). 입력을 먹었으면 true */
+    boolean hud(float delta, Pointer p) { return false; }
+
+    void onOverlayClosed(Overlay o) { }
+
+    private void input(float delta, Pointer p) {
+        float dx = 0, dy = 0;
+        if (Gdx.input.isKeyPressed(Input.Keys.LEFT) || Gdx.input.isKeyPressed(Input.Keys.A)) dx -= 1;
+        if (Gdx.input.isKeyPressed(Input.Keys.RIGHT) || Gdx.input.isKeyPressed(Input.Keys.D)) dx += 1;
+        if (Gdx.input.isKeyPressed(Input.Keys.DOWN) || Gdx.input.isKeyPressed(Input.Keys.S)) dy -= 1;
+        if (Gdx.input.isKeyPressed(Input.Keys.UP) || Gdx.input.isKeyPressed(Input.Keys.W)) dy += 1;
+        camX += dx * PAN_SPEED * delta;
+        camY += dy * PAN_SPEED * delta - p.scroll() * 16;
+        clampCam();
+
+        if (p.keys().contains(Input.Keys.ESCAPE)) {
+            if (selected >= 0) selected = -1;
+            else escape();
+        }
+        if (p.rightJustPressed()) selected = -1;
+
+        float wx = p.x() + camX, wy = p.y() + camY;
+        Plane h = planeAt(wx, wy);
+        hover = h == null ? -1 : h.id();
+
+        if (p.justPressed()) {
+            pressing = true; dragging = false;
+            pressX = p.x(); pressY = p.y(); pressCamX = camX; pressCamY = camY;
+        }
+        if (pressing && p.down()) {
+            float mx = p.x() - pressX, my = p.y() - pressY;
+            if (!dragging && Math.hypot(mx, my) > DRAG_START && planeAt(pressX + pressCamX, pressY + pressCamY) == null) dragging = true;
+            if (dragging) { camX = pressCamX - mx; camY = pressCamY - my; clampCam(); }
+        }
+        if (p.justReleased() && pressing) {
+            pressing = false;
+            if (!dragging) click(wx, wy);
+            dragging = false;
+        }
+    }
+
+    /** Esc (선택 없음): 메뉴로 */
+    void escape() {
+        game.sfx().stop("siren");
+        game.go(new MainMenuScreen(game));
+    }
+
+    Plane planeAt(float wx, float wy) {
+        Plane best = null;
+        double bestD = 1e9;
+        for (Plane pl : tower.planes()) {
+            if (!pl.waiting()) continue;
+            float[] ps = pose(pl);
+            double d = Math.hypot(ps[0] - wx, ps[1] - wy);
+            if (d <= pl.type().radius() + 2 && d < bestD) { best = pl; bestD = d; }
+        }
+        return best;
+    }
+
+    private void click(float wx, float wy) {
+        Plane pl = planeAt(wx, wy);
+        if (pl != null) {
+            boolean dbl = pl.id() == lastClickPlane && time - lastClickTime < DOUBLE_CLICK;
+            lastClickPlane = pl.id();
+            lastClickTime = time;
+            if (dbl) {
+                int only = onlyFreeRunway(pl);
+                if (only >= 0) { assign(pl, only); return; }
+            }
+            selected = pl.id();
+            game.sfx().play("click");
+            return;
+        }
+        int r = layout.runwayAt(wx, wy);
+        if (r >= 0 && selected >= 0) {
+            Plane s = tower.plane(selected);
+            if (s != null) assign(s, r);
+            return;
+        }
+        selected = -1;
+    }
+
+    /** 이 비행기가 쓸 수 있는 빈 활주로가 하나뿐이면 그 번호, 아니면 −1 (더블클릭 배정) */
+    int onlyFreeRunway(Plane pl) {
+        int found = -1;
+        for (int i = 0; i < tower.runways().size(); i++) {
+            if (!tower.usable(pl, i) || !tower.runwayFree(i)) continue;
+            if (found >= 0) return -1;
+            found = i;
+        }
+        return found;
+    }
+
+    private void assign(Plane pl, int r) {
+        AssignResult res = tower.assign(pl.id(), r);
+        switch (res) {
+            case OK -> { selected = -1; game.sfx().play(pl.isLanding() ? "land" : "takeoff", 1.2f); }
+            case MISTAKE -> { selected = -1; shake(0.35f, 3); game.sfx().play("buzz"); }
+            case CANNOT_LAND -> { game.sfx().play("buzz"); toast("일반 착륙기는 이륙 전용 활주로에 내릴 수 없다", BAD); }
+            case CLOSED -> { game.sfx().play("buzz"); toast("폐쇄된 활주로", BAD); }
+            case NOT_WAITING -> selected = -1;
+        }
+    }
+
+    void events() {
+        for (TowerEvent e : tower.drainEvents()) {
+            float[] at = e.planeId() >= 0 ? lastPose.getOrDefault(e.planeId(), new float[]{200, 100, 0, 0}) : new float[]{200, 100, 0, 0};
+            switch (e.kind()) {
+                case HANDLED, RESCUED -> {
+                    float x = at[0], y = at[1] + 8;
+                    for (Popup q : popups) if (q.color() == GOLD && time - q.born() < 0.4f && Math.abs(q.x() - x) < 30 && Math.abs(q.y() - y) < 10) y += 9;
+                    boolean rescue = e.kind() == TowerEvent.Kind.RESCUED;
+                    popups.add(new Popup("+" + e.gold(), x, y, GOLD, time, rescue || e.perfect()));
+                    if (e.rep() != 0) popups.add(new Popup((e.rep() > 0 ? "+" : "") + e.rep() + "평판", x + 26, y, REP, time + 0.1f, false));
+                    if (e.perfect()) { popups.add(new Popup("PERFECT", x, y + 16, GOOD, time, true)); game.sfx().play("perfect"); hitStop = 0.04f; }
+                    if (rescue) { game.sfx().play("land"); shake(0.15f, 1); }
+                    game.sfx().play("coin", 1 + 0.03f * Math.min(e.combo(), 20));
+                }
+                case DIVERTED -> {
+                    ghosts.add(new Ghost(typeOf(e.planeId()), at[0], at[1], at[2], time, 0));
+                    toast(Callsigns.of(e.planeId()) + " 연료 소진 → 회항" + repText(e.rep()), BAD);
+                    game.sfx().play("combo_break");
+                    shake(0.25f, 2);
+                }
+                case CANCELLED -> {
+                    ghosts.add(new Ghost(typeOf(e.planeId()), at[0], at[1], at[2], time, 1));
+                    toast(Callsigns.of(e.planeId()) + " 대기 초과 → 결항" + repText(e.rep()), BAD);
+                    game.sfx().play("combo_break");
+                }
+                case MISTAKE -> toast("조작 실수! 사용 중인 활주로 → 복행" + repText(e.rep()), BAD);
+                case EMERGENCY -> {
+                    toast("Mayday! " + Callsigns.of(e.planeId()) + " " + (e.text().isEmpty() ? "연료 부족" : e.text()), BAD);
+                    game.sfx().play("alert");
+                }
+                case INSURED -> toast("안전 보험: 평판 감소를 막았다", GOOD);
+                case DEMOTED -> onDemoted(e.text());
+                case MASS_CLEARANCE -> onMass(e);
+                default -> onOtherEvent(e);
+            }
+        }
+        for (Plane pl : tower.planes()) lastPose.put(pl.id(), pose(pl));
+        lastPose.keySet().removeIf(id -> tower.plane(id) == null);
+    }
+
+    private final Map<Integer, PlaneType> types = new HashMap<>();
+
+    private PlaneType typeOf(int id) { return types.getOrDefault(id, PlaneType.SMALL); }
+
+    void onDemoted(String text) {
+        rebuildLayout();
+        toast("강등: " + text.split("\\|")[0], BAD);
+    }
+
+    void onMass(TowerEvent e) { flash = 1; }
+
+    void onOtherEvent(TowerEvent e) { }
+
+    static String repText(int rep) { return rep == 0 ? "" : " 평판 " + rep; }
+
+    void toast(String text, Color c) {
+        toasts.add(new Toast(text, c, time));
+        if (toasts.size() > 4) toasts.remove(0);
+    }
+
+    void shake(float t, float amp) { shakeTime = Math.max(shakeTime, t); shakeAmp = Math.max(shakeAmp, amp); }
+
+    float[] pose(Plane pl) {
+        types.put(pl.id(), pl.type());
+        return layout.pose(pl, time);
+    }
+
+    // ================================================================ 그리기
+
+    @Override
+    protected void draw(SpriteBatch batch) {
+        float sx = 0, sy = 0;
+        if (shakeTime > 0) {
+            shakeTime -= Gdx.graphics.getDeltaTime();
+            sx = (float) Math.round((Math.random() * 2 - 1) * shakeAmp);
+            sy = (float) Math.round((Math.random() * 2 - 1) * shakeAmp);
+            if (shakeTime <= 0) shakeAmp = 0;
+        }
+        worldCam.setToOrtho(false, WorldLayout.VIEW_W, WorldLayout.VIEW_H);
+        worldCam.position.set(Math.round(camX) + WorldLayout.VIEW_W / 2 + sx, Math.round(camY) + WorldLayout.VIEW_H / 2 + sy, 0);
+        worldCam.update();
+        batch.setProjectionMatrix(worldCam.combined);
+        drawWorld(batch);
+        batch.setProjectionMatrix(game.viewport().getCamera().combined);
+        drawWorldLabels(batch);
+        drawHud(batch);
+        if (overlay != null) overlay.draw(batch);
+    }
+
+    private TextureRegion region(String path) {
+        return regions.computeIfAbsent(path, k -> new TextureRegion(game.art().tex(k)));
+    }
+
+    private void drawWorld(SpriteBatch batch) {
+        boolean night = career.night(b);
+        Texture grass = game.art().tex(night ? "top/grass_night.png" : "top/grass_day.png");
+        for (float x = 0; x < layout.width(); x += 32)
+            for (float y = 0; y < layout.height(); y += 32) batch.draw(grass, x, y);
+        // 계류장·유도로
+        rect(batch, 0, 0, 262, WorldLayout.APRON_H, night ? new Color(0.28f, 0.29f, 0.33f, 1) : new Color(0.55f, 0.56f, 0.6f, 1));
+        rect(batch, 0, WorldLayout.APRON_H - 2, 262, 2, new Color(0.9f, 0.8f, 0.3f, 0.6f));
+        float top = layout.runwayRect(layout.runways() - 1)[1] + WorldLayout.RUNWAY_H;
+        rect(batch, WorldLayout.TAXI_X, WorldLayout.APRON_H, 7, top - WorldLayout.APRON_H, night ? new Color(0.24f, 0.25f, 0.29f, 1) : new Color(0.38f, 0.39f, 0.43f, 1));
+        drawTerminal(batch);
+        Plane sel = selected >= 0 ? tower.plane(selected) : null;
+        for (int i = 0; i < layout.runways(); i++) drawRunway(batch, i, sel);
+        // 홀딩 원
+        for (Plane pl : tower.planes())
+            if (pl.isLanding() && pl.state() == Plane.State.HOLDING) {
+                float[] h = layout.holding(pl.slot());
+                batch.draw(game.art().tex("top/ring.png"), h[0] - 13, h[1] - 13);
+            }
+        drawIncidents(batch);
+        for (Ghost g : ghosts) drawGhost(batch, g);
+        ghosts.removeIf(g -> time - g.born() > 1.6f);
+        // 이륙기(지상) 먼저, 공중의 착륙기는 위에
+        List<Plane> order = new ArrayList<>(tower.planes());
+        order.sort(Comparator.comparingDouble(pl -> pose(pl)[3]));
+        for (Plane pl : order) drawPlane(batch, pl, pl.id() == selected, pl.id() == hover);
+        if (night) rect(batch, 0, 0, layout.width(), layout.height(), new Color(0.05f, 0.05f, 0.2f, 0.25f));
+        drawWeather(batch);
+    }
+
+    void drawIncidents(SpriteBatch batch) { }
+
+    void drawWeather(SpriteBatch batch) { }
+
+    private void drawTerminal(SpriteBatch batch) {
+        int idx = Math.min(4, (career.terminal + 1) / 2);
+        Texture t = game.art().tex("top/terminal_" + idx + ".png");
+        batch.draw(t, 6, 4);
+        if (career.dutyFree > 0) {
+            Texture df = game.art().tex("top/dutyfree.png");
+            batch.draw(df, 6 + t.getWidth() + 4, 6);
+        }
+    }
+
+    private void drawRunway(SpriteBatch batch, int i, Plane sel) {
+        float[] r = layout.runwayRect(i);
+        Runway rw = i < tower.runways().size() ? tower.runway(i) : null;
+        Texture tile = game.art().tex("top/runway.png"), end = game.art().tex("top/runway_end.png");
+        for (float x = r[0] + 8; x < r[0] + r[2] - 8; x += 16)
+            batch.draw(tile, x, r[1], Math.min(16, r[0] + r[2] - 8 - x), r[3], 0, 0, (int) Math.min(16, r[0] + r[2] - 8 - x), 12, false, false);
+        batch.draw(end, r[0], r[1]);
+        batch.draw(end, r[0] + r[2] - 8, r[1], 8, 12, 0, 0, 8, 12, true, false);
+        if (rw == null) return;
+        if (rw.takeoffOnly()) rect(batch, r[0] + 8, r[1] + 1, r[2] - 16, 1, new Color(0.95f, 0.8f, 0.2f, 0.8f));
+        if (rw.staffed()) batch.draw(game.art().tex("top/staff.png"), r[0] + r[2] + 2, r[1] + 2);
+        if (rw.locked()) {
+            rect(batch, r[0], r[1], r[2], r[3], new Color(0.05f, 0.05f, 0.08f, 0.7f));
+            for (int k = 0; k < 6; k++) {
+                rect(batch, r[0] + r[2] / 2 - 6 + k * 2, r[1] + 1 + k * 2, 2, 2, BAD);
+                rect(batch, r[0] + r[2] / 2 + 4 - k * 2, r[1] + 1 + k * 2, 2, 2, BAD);
+            }
+            return;
+        }
+        if (sel != null) {
+            float pulse = 0.25f + 0.15f * (float) Math.sin(time * 8);
+            if (!tower.usable(sel, i)) rect(batch, r[0], r[1], r[2], r[3], new Color(0, 0, 0, 0.45f));
+            else if (tower.runwayFree(i)) {
+                rect(batch, r[0], r[1], r[2], r[3], new Color(0.3f, 1f, 0.4f, pulse));
+                rect(batch, r[0], r[1] - 1, r[2], 1, GOOD);
+                rect(batch, r[0], r[1] + r[3], r[2], 1, GOOD);
+            } else rect(batch, r[0], r[1], r[2], r[3], new Color(1f, 0.25f, 0.2f, 0.35f));
+        }
+    }
+
+    private void drawPlane(SpriteBatch batch, Plane pl, boolean sel, boolean hov) {
+        float[] ps = pose(pl);
+        PlaneType t = pl.type();
+        boolean blink = pl.emergency() && ((int) (time * 4) % 2 == 0);
+        TextureRegion img = region(blink ? t.emergencySprite() : t.sprite());
+        float w = img.getRegionWidth(), h = img.getRegionHeight();
+        float alt = ps[3], scale = 1 + 0.25f * alt;
+        float x = Math.round(ps[0]), y = Math.round(ps[1]);
+        TextureRegion shadow = region("top/plane_" + t.name().toLowerCase() + "_shadow.png");
+        float so = 1 + alt * 4;
+        batch.draw(shadow, x - w / 2 + so, y - h / 2 - so, w / 2, h / 2, w, h, 1, 1, ps[2]);
+        if (sel || hov) {
+            TextureRegion mask = region("top/plane_" + t.name().toLowerCase() + "_mask.png");
+            Color old = batch.getColor().cpy();
+            batch.setColor(sel ? new Color(1f, 0.95f, 0.3f, 1) : new Color(1, 1, 1, 0.7f));
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                batch.draw(mask, x - w / 2 + d[0], y - h / 2 + d[1], w / 2, h / 2, w, h, scale, scale, ps[2]);
+            batch.setColor(old);
+        }
+        batch.draw(img, x - w / 2, y - h / 2, w / 2, h / 2, w, h, scale, scale, ps[2]);
+        if (!pl.waiting()) return;
+        // 게이지: 착륙기 = 남은 연료, 이륙기 = 남은 대기 시간
+        Stats s = tower.stats();
+        float frac, gy = y - h / 2 - 4;
+        Color c;
+        if (pl.isLanding()) {
+            frac = (float) Math.max(0, Math.min(1, pl.fuel() / b.fuelTime));
+            c = pl.fuel() <= s.emergencyAt ? BAD : pl.fuel() <= s.emergencyAt * 2 ? GOLD : GOOD;
+        } else {
+            frac = (float) Math.max(0, 1 - pl.waited() / s.takeoffMaxWait);
+            c = frac < 0.25f ? BAD : frac < 0.5f ? GOLD : REP;
+        }
+        rect(batch, x - 6, gy, 12, 2, new Color(0, 0, 0, 0.6f));
+        rect(batch, x - 6, gy, Math.max(1, 12 * frac), 2, c);
+        if (pl.emergency()) {
+            batch.draw(game.art().tex("top/warn.png"), x - 2, y + h / 2 + 2);
+            if ((int) (time * 6) % 2 == 0) rect(batch, x - 1, y - 1, 2, 2, new Color(1, 0.2f, 0.2f, 1));
+        }
+    }
+
+    private void drawGhost(SpriteBatch batch, Ghost g) {
+        float age = time - g.born(), a = Math.max(0, 1 - age / 1.6f);
+        TextureRegion img = region(g.type().sprite());
+        float w = img.getRegionWidth(), h = img.getRegionHeight();
+        float x = g.x(), y = g.y(), scale = 1;
+        if (g.kind() == 0) { x += age * 90; y += age * 30; scale = 1.2f; }       // 회항: 날아가 버림
+        else if (g.kind() == 2) { y += age * 60; scale = 1 + age; }               // 일괄 관제: 위로 솟구침
+        Color old = batch.getColor().cpy();
+        batch.setColor(1, 1, 1, a);
+        batch.draw(img, x - w / 2, y - h / 2, w / 2, h / 2, w, h, scale, scale, g.kind() == 0 ? 20 : g.heading());
+        batch.setColor(old);
+    }
+
+    /** 월드 위의 글자 (활주로 번호, 팝업): 640×360 글꼴은 화면 좌표로 그린다 */
+    private void drawWorldLabels(SpriteBatch batch) {
+        BitmapFont font = game.fonts().ui();
+        for (int i = 0; i < layout.runways(); i++) {
+            float[] r = layout.runwayRect(i);
+            float lx = -camX + 2, ly = r[1] + r[3] - camY;
+            if (ly < 0 || ly > 190) continue;
+            Runway rw = i < tower.runways().size() ? tower.runway(i) : null;
+            boolean locked = rw != null && rw.locked();
+            small(batch, font, "R" + (i + 1), lx, ly + 1, 0, Align.left, locked ? BAD : TEXT);
+            if (locked) small(batch, font, "폐쇄", lx, ly - 5, 0, Align.left, BAD);
+            else if (rw != null && rw.takeoffOnly()) small(batch, font, "이륙전용", lx, ly - 5, 0, Align.left, GOLD);
+        }
+        for (Popup pu : popups) {
+            float age = time - pu.born();
+            if (age < 0) continue;
+            float a = Math.max(0, 1 - age / 1.1f);
+            Color c = new Color(pu.color().r, pu.color().g, pu.color().b, a);
+            float x = pu.x() - camX, y = pu.y() - camY + age * 14;
+            if (pu.big()) {
+                font.setColor(c);
+                font.draw(batch, pu.text(), x - 30, y + 6, 60, Align.center, false);
+                font.setColor(Color.WHITE);
+            } else small(batch, font, pu.text(), x - 30, y, 60, Align.center, c);
+        }
+        popups.removeIf(pu -> time - pu.born() > 1.1f);
+    }
+
+    // ================================================================ HUD
+
+    void drawHud(SpriteBatch batch) {
+        BitmapFont font = game.fonts().ui();
+        // 위 막대
+        rect(batch, 0, 166, 320, 14, new Color(0.04f, 0.05f, 0.09f, 0.82f));
+        int target = career.target(b);
+        small(batch, font, "Day " + career.day, 4, 178, 0, Align.left, TEXT);
+        float px = 34, pw = 56;
+        rect(batch, px, 169, pw, 5, new Color(0.15f, 0.17f, 0.24f, 1));
+        rect(batch, px, 169, pw * Math.min(1f, career.dayProcessed / (float) target), 5, career.canAdvance(b) ? GOOD : REP);
+        small(batch, font, career.dayProcessed + "/" + target, px, 178, pw, Align.center, TEXT);
+        small(batch, font, "골드 " + String.format("%,d", career.gold), 96, 178, 0, Align.left, GOLD);
+        float rx = 158, rwid = 70;
+        int next = career.maxTier(b) ? b.tierRep[career.tier] : b.tierRep[career.tier + 1];
+        rect(batch, rx, 169, rwid, 5, new Color(0.15f, 0.17f, 0.24f, 1));
+        rect(batch, rx, 169, rwid * Math.min(1f, career.rep / (float) Math.max(1, next)), 5, REP);
+        small(batch, font, "평판 " + String.format("%,d", career.rep) + (career.maxTier(b) ? "" : " / " + String.format("%,d", next)), rx, 178, rwid, Align.center, TEXT);
+        small(batch, font, b.tierNames[career.tier], 232, 178, 84, Align.right, GOLD);
+
+        // 콤보
+        if (tower.combo() >= 2) {
+            float a = (float) Math.min(1, tower.comboLeft() * 3);
+            small(batch, font, "COMBO " + tower.combo() + "  ×" + String.format("%.1f", tower.comboMultiplier()), 200, 163, 116, Align.right, new Color(1f, 0.85f, 0.3f, a));
+            rect(batch, 260, 154, 56 * (float) tower.comboLeft(), 2, GOLD);
+        }
+        // 선택 안내
+        Plane sel = selected >= 0 ? tower.plane(selected) : null;
+        if (sel != null) {
+            String what = sel.isLanding() ? (sel.emergency() ? "긴급 착륙기" : "착륙기") : "이륙기";
+            small(batch, font, sel.callsign() + " " + what + " — 초록 활주로를 클릭 (우클릭 취소)", 0, 30, 320, Align.center, GOOD);
+        }
+        drawTooltip(batch, font);
+        drawOffscreenArrows(batch);
+        drawRadar(batch);
+        // 알림
+        float ty = 160;
+        for (int i = toasts.size() - 1; i >= 0; i--) {
+            Toast t = toasts.get(i);
+            float age = time - t.born();
+            if (age > 3.5f) continue;
+            float a = Math.min(1, (3.5f - age) * 2);
+            small(batch, font, t.text(), 4, ty, 0, Align.left, new Color(t.color().r, t.color().g, t.color().b, a));
+            ty -= 7;
+        }
+        toasts.removeIf(t -> time - t.born() > 3.5f);
+        drawBottomBar(batch, font);
+        if (flash > 0) {
+            rect(batch, 0, 0, 320, 180, new Color(1, 1, 1, flash * 0.8f));
+            flash = Math.max(0, flash - Gdx.graphics.getDeltaTime() * 2.5f);
+        }
+    }
+
+    /** 아래 막대 (버튼은 다음 단계에서) */
+    void drawBottomBar(SpriteBatch batch, BitmapFont font) {
+        small(batch, font, "드래그·방향키: 화면 이동   Esc: 메뉴", 4, 8, 0, Align.left, DIM);
+    }
+
+    private void drawTooltip(SpriteBatch batch, BitmapFont font) {
+        if (hover < 0) return;
+        Plane pl = tower.plane(hover);
+        if (pl == null) return;
+        float[] ps = pose(pl);
+        float x = Math.min(250, ps[0] - camX + 8), y = Math.max(40, ps[1] - camY + 14);
+        String line2 = pl.isLanding()
+                ? "연료 " + Math.max(0, (int) Math.ceil(pl.fuel())) + "초" + (pl.fault() != null ? " · " + pl.fault().kind().nameKo() : "")
+                : "남은 대기 " + Math.max(0, (int) Math.ceil(tower.stats().takeoffMaxWait - pl.waited())) + "초";
+        rect(batch, x, y - 15, 66, 15, new Color(0.04f, 0.05f, 0.09f, 0.85f));
+        small(batch, font, pl.callsign() + " " + pl.type().nameKo() + (pl.isLanding() ? " 착륙" : " 이륙"), x + 2, y - 1, 0, Align.left, TEXT);
+        small(batch, font, line2, x + 2, y - 8, 0, Align.left, pl.emergency() ? BAD : DIM);
+    }
+
+    /** 화면 밖 긴급기 방향 화살표 */
+    private void drawOffscreenArrows(SpriteBatch batch) {
+        for (Plane pl : tower.planes()) {
+            if (!pl.emergency() || !pl.waiting()) continue;
+            float[] ps = pose(pl);
+            float x = ps[0] - camX, y = ps[1] - camY;
+            if (x >= 0 && x <= 320 && y >= 18 && y <= 166) continue;
+            float cx = Math.max(4, Math.min(312, x)), cy = Math.max(20, Math.min(158, y));
+            if ((int) (time * 4) % 2 == 0) rect(batch, cx, cy, 5, 5, BAD);
+            rect(batch, cx + 1, cy + 1, 3, 3, Color.WHITE);
+        }
+    }
+
+    /** 레이더 능력치: 오른쪽 위 미니맵 */
+    private void drawRadar(SpriteBatch batch) {
+        if (tower.stats().radar <= 0) return;
+        float s = 0.14f, w = layout.width() * s, h = layout.height() * s, x = 316 - w, y = 150 - h;
+        rect(batch, x - 1, y - 1, w + 2, h + 2, new Color(0, 0, 0, 0.7f));
+        rect(batch, x, y, w, h, new Color(0.1f, 0.25f, 0.15f, 0.8f));
+        for (int i = 0; i < layout.runways(); i++) {
+            float[] r = layout.runwayRect(i);
+            rect(batch, x + r[0] * s, y + r[1] * s, r[2] * s, Math.max(1, r[3] * s), new Color(0.5f, 0.5f, 0.55f, 1));
+        }
+        for (Plane pl : tower.planes()) {
+            float[] ps = pose(pl);
+            rect(batch, x + ps[0] * s, y + ps[1] * s, 1, 1, pl.emergency() ? BAD : Color.WHITE);
+        }
+        rect(batch, x + camX * s, y + camY * s, 320 * s, 1, GOLD);
+        rect(batch, x + camX * s, y + (camY + 180) * s, 320 * s, 1, GOLD);
+    }
+
+    @Override
+    public void hide() { game.sfx().stop("siren"); }
+
+    // ================================================================ 스크린샷 검증
+
+    /** --screen=play 계열: 시드 1로 잠시 진행한 상태 (멈춤) */
+    public static TowerScreen demo(PixelTowerGame game, String name) {
+        Career c = Career.start(1);
+        if (name.equals("play-big")) {
+            c.tier = 4;
+            for (int i = 0; i < 10; i++) c.runways.add(i % 3 == 2);
+            c.staff = 4;
+            c.terminal = 8;
+            c.dutyFree = 2;
+            c.skills.put(27, 1);
+            c.rep = 42000;
+            c.gold = 123456;
+            c.day = 31;
+        }
+        TowerScreen s = new TowerScreen(game, c, Balance.defaults());
+        DemoDriver.warmUp(s, name);
+        s.frozen = true;
+        return s;
+    }
+}

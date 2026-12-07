@@ -7,7 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Align;
 import pixeltower.PixelTowerGame;
-import pixeltower.game.Career;
+import pixeltower.tower.Career;
 import pixeltower.render.NineButton;
 import pixeltower.render.NineButton.Style;
 import pixeltower.render.PixelViewport;
@@ -49,17 +49,17 @@ public class MainMenuScreen extends BaseScreen {
                     confirmNew = true;
                     play.label = "덮어쓰고 새로?";
                     play.style = Style.RED;
-                    message = "저장된 커리어가 지워진다. 한 번 더 누르면 새로 시작";
+                    message = "저장된 공항이 지워진다. 한 번 더 누르면 새로 시작";
                     return;
                 }
-                Career c = new Career(System.nanoTime());
-                CareerBackdrop.save(game, c);
-                game.go(new BriefingScreen(game, c));
+                Career c = Career.start(System.nanoTime());
+                game.saveStore().save(c);
+                game.go(new TowerScreen(game, c));
             }
             else if (b == cont) {
                 Career c = game.saveStore().load();
                 if (c == null) { message = "저장 파일을 읽을 수 없다"; cont.enabled = false; return; }
-                game.go(new BriefingScreen(game, c));
+                game.go(new TowerScreen(game, c));
             }
             else if (b == sim) game.go(new SimulationMenuScreen(game));
             else if (b == quit) Gdx.app.exit();
