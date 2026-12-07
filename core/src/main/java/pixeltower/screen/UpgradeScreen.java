@@ -90,7 +90,7 @@ public class UpgradeScreen extends BaseScreen {
         if (!career.buy(u)) {
             message = reason(u);
             messageAge = 0;
-            game.sfx().play("deny");
+            game.sfx().play("buzz");
             return;
         }
         CareerBackdrop.save(game, career);

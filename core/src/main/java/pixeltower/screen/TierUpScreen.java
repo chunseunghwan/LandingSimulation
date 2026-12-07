@@ -31,7 +31,7 @@ public class TierUpScreen extends BaseScreen {
         this.career = career;
         this.oldTier = oldTier;
         this.unlocks = Tiers.unlocks(career.tier);
-        game.sfx().play("tierup");
+        game.sfx().play("fanfare");
         if (game.options().screenshot()) t = 4;
     }
 

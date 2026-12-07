@@ -54,7 +54,7 @@ public class SettlementScreen extends BaseScreen {
         }
         if (skip) { t = stampAt(); return; }
         if (before < stampAt() && t >= stampAt()) game.sfx().play("stamp");
-        else for (int i = 0; i < st.lines().size(); i++) if (before < STEP * i && t >= STEP * i) game.sfx().play("tick");
+        else for (int i = 0; i < st.lines().size(); i++) if (before < STEP * i && t >= STEP * i) game.sfx().play("click");
         if (t >= stampAt() && next.update(p)) open();
     }
 

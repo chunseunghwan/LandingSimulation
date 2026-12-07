@@ -169,6 +169,9 @@ public class PlayScreen extends BaseScreen {
 
     public Shift shift() { return shift; }
 
+    @Override
+    public void hide() { game.sfx().stop("siren"); }
+
     // ───────────────────────── 갱신 ─────────────────────────
 
     @Override
@@ -210,7 +213,7 @@ public class PlayScreen extends BaseScreen {
         } else {
             if (timer.advance(delta) > 0) {
                 stepAndAnimate();
-                if (shift.gameOver()) { explosionAge = 0; selected = null; shake(1.0f, 3); }
+                if (shift.gameOver()) { explosionAge = 0; selected = null; shake(1.0f, 3); game.sfx().stop("siren"); game.sfx().play("explosion"); }
             }
             if (!timer.paused()) age(delta);
         }
@@ -220,7 +223,8 @@ public class PlayScreen extends BaseScreen {
     }
 
     private void startSlowmo() {
-        if (slowUses <= 0 || slowLeft > 0 || shift.over()) return;
+        if (slowUses <= 0 || slowLeft > 0 || shift.over()) { game.sfx().play("buzz"); return; }
+        game.sfx().play("slowmo");
         slowUses--;
         slowLeft = shift.loadout().slowmoSeconds;
         timer.setScale(3);
@@ -271,6 +275,7 @@ public class PlayScreen extends BaseScreen {
                     if (Math.abs(x - d.get(i)) <= 6) {
                         float dx = d.get(i);
                         shift.clickDebris(r, i);
+                        game.sfx().play("sweep");
                         pops.add(new Pop(dx, runwayY[r] + 4, 2, false, false, new float[1]));
                         return true;
                     }
@@ -279,6 +284,7 @@ public class PlayScreen extends BaseScreen {
         int r = PlayLayout.runwayAt(x, y, runwayY.length);
         if (r >= 0 && inc.kind(r) == Incidents.Kind.FIRE && !inc.truckDispatched(r)) {
             shift.dispatchTruck(r);
+            game.sfx().play("truck");
             say("R" + (r + 1) + " 소방차 출동!");
             return true;
         }
@@ -297,11 +303,15 @@ public class PlayScreen extends BaseScreen {
         }
     }
 
-    private void toggle(Selection s) { selected = s.equals(selected) ? null : s; }
+    private void toggle(Selection s) {
+        selected = s.equals(selected) ? null : s;
+        game.sfx().play("click");
+    }
 
     private void assign(int r) {
         AssignResult res = selected.card() ? shift.assign(selected.planeId(), r) : shift.clearStrip(selected.planeId(), r);
-        if (res == AssignResult.OK) { selected = null; return; }
+        if (res == AssignResult.OK) { selected = null; game.sfx().play("click", 1.3f); return; }
+        game.sfx().play("buzz");
         say(text(res, r));
         if (res == AssignResult.NO_SUCH_CARD || res == AssignResult.NO_SUCH_PLANE || res == AssignResult.ALREADY_ASSIGNED)
             selected = null;
@@ -337,6 +347,7 @@ public class PlayScreen extends BaseScreen {
 
     private void stepAndAnimate() {
         shift.step();
+        boolean coin = false, perfect = false, rescue = false;
         for (ScoreEvent e : shift.scoreEvents()) {
             Movement m = e.movement();
             anims.add(new Anim(m, shift.loadout().planeType(m.plane().id()), new float[1]));
@@ -347,8 +358,18 @@ public class PlayScreen extends BaseScreen {
             }
             if (e.perfect()) hitstop = Math.max(hitstop, 0.035f);
             if (m.kind() == Movement.Kind.EMERGENCY_LAND) hitstop = Math.max(hitstop, 0.06f);
+            coin |= e.manual();
+            perfect |= e.perfect();
+            rescue |= m.kind() == Movement.Kind.EMERGENCY_LAND;
         }
         int combo = shift.scoring().combo();
+        if (!frozen) {
+            // 코인 음 높이는 콤보가 오를수록 올라간다 (연속 획득 쾌감)
+            if (coin) game.sfx().play("coin", 1 + 0.03f * Math.min(combo, 20));
+            if (perfect) game.sfx().play("perfect");
+            if (rescue) game.sfx().play("land");
+            if (lastCombo >= 3 && combo == 0) game.sfx().play("combo_break");
+        }
         if (combo > lastCombo) comboAge = 0;
         lastCombo = combo;
         // 새 긴급 카드: 무전 말풍선 + 흔들림
@@ -357,7 +378,10 @@ public class PlayScreen extends BaseScreen {
             String cs = Callsigns.of(c.plane().id());
             bubbles.add(new Bubble(cs, c.type().radio(), c.type().nameKo() + (c.tagged() ? " · 조기 표시됨" : ""), new float[1]));
             shake(0.25f, 2);
+            if (!frozen) game.sfx().play("alert");
         }
+        if (!frozen && !shift.startedThisStep().isEmpty()) game.sfx().play("radio");
+        if (!frozen && !shift.over()) { if (shift.cards().isEmpty()) game.sfx().stop("siren"); else game.sfx().loop("siren"); }
         for (ShiftEvents.Event e : shift.startedThisStep()) {
             switch (e.kind()) {
                 case RUSH -> { banner("러시아워!", Color.ORANGE); bubbles.add(new Bubble("APP", "Heavy traffic inbound.", "러시아워: 도착량 증가", new float[1])); }
