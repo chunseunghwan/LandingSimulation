@@ -18,6 +18,10 @@ public final class Shift {
     private final Random rand;
     /** 곧 긴급을 선언할 대기 착륙기 (쌍안경에 연기로 보인다): id → 결함 */
     private final Map<Integer, Fault> faults = new LinkedHashMap<>();
+    private final List<ShiftEvents.Event> plan;
+    private int vipId = -1;
+    private boolean vipPending, vipLate;
+    public static final int VIP_LATE_TICKS = 10, VIP_PENALTY = 50;
     private final List<ScoreEvent> events = new ArrayList<>();
     private final List<ScoreEvent> eventsView = Collections.unmodifiableList(events);
     private int tick, coins, landed, tookOff, emergencies, goArounds, manual, perfect;
@@ -34,7 +38,10 @@ public final class Shift {
         public boolean tagged() { return tagged; }
     }
 
-    public Shift(GameRules rules, Loadout loadout, long seed) {
+    public Shift(GameRules rules, Loadout loadout, long seed) { this(rules, loadout, seed, null); }
+
+    /** events = 이벤트 일정 (null이면 시드로 정한다) */
+    public Shift(GameRules rules, Loadout loadout, long seed, List<ShiftEvents.Event> events) {
         this.rules = rules;
         this.loadout = loadout;
         this.rand = new Random(seed);
@@ -42,15 +49,32 @@ public final class Shift {
         handler.setGoAroundFuel(loadout.goAroundFuel);
         handler.setGrace(loadout.grace);
         this.scoring = new Scoring(loadout, rules.emergencyBonus());
-        AutoController auto = new AutoController(loadout.policy(), this::now, () -> loadout.autoDelay,
+        AutoController auto = new AutoController(loadout.policy(), this::now, this::autoDelay,
                 this::blocked, handler::isReserved);
-        this.airport = new AirPort(new GameArrivals(rules, rand), auto, loadout.config(), handler);
-        this.incidents = new Incidents(airport.runways().size(), loadout);
+        int runways = loadout.config().runways().size();
+        this.plan = events != null ? List.copyOf(events) : ShiftEvents.plan(loadout, new Random(seed * 31 + 7), rules.shiftTicks(), runways);
+        this.airport = new AirPort(new GameArrivals(rules, rand, this::rateMul), auto, loadout.config(), handler);
+        this.incidents = new Incidents(runways, loadout);
     }
 
     private int now() { return airport.getNow(); }
 
     /** 자동 관제가 쓰지 않을 활주로: 폐쇄 중이거나 하이재킹 정지 */
+    private int autoDelay() { return loadout.autoDelay + (active(ShiftEvents.Kind.FOG) ? loadout.fogDelay : 0); }
+
+    /** 도착량 배율: step 중에는 airport.getNow()가 이번 틱 */
+    public static final double RUSH_MUL = 1.4;
+
+    private double rateMul() {
+        for (ShiftEvents.Event e : plan) if (e.kind() == ShiftEvents.Kind.RUSH && e.activeAt(now())) return RUSH_MUL;
+        return 1.0;
+    }
+
+    private boolean active(ShiftEvents.Kind k) {
+        for (ShiftEvents.Event e : plan) if (e.kind() == k && e.activeAt(now())) return true;
+        return false;
+    }
+
     private boolean blocked(Runway r) { return incidents.closed(r.number() - 1) || halted(); }
 
     /** 1틱 진행. 끝난 근무면 아무것도 안 한다 */
@@ -72,6 +96,14 @@ public final class Shift {
             }
             if (ld.card().tagged()) extra.merge(ld.card().plane(), EARLY_BONUS, Integer::sum);
         }
+        for (ShiftEvents.Event e : startedThisStep()) {
+            if (e.kind() == ShiftEvents.Kind.CROSSWIND && rand.nextDouble() < loadout.windMul)
+                incidents.crosswind(e.runway(), e.length());
+            if (e.kind() == ShiftEvents.Kind.VIP && vipId < 0) vipPending = true;
+        }
+        if (vipPending)       // 이벤트 뒤 처음 도착한 착륙기가 VIP
+            for (AirPlane p : waitingLandingPlanes())
+                if (p.arrivalTime() == now()) { vipId = p.id(); vipPending = false; break; }
         Set<AirPlane> manualSet = Collections.newSetFromMap(new IdentityHashMap<>());
         manualSet.addAll(handler.clearedLastStep());
         for (Movement m : airport.movements()) {
@@ -82,6 +114,8 @@ public final class Shift {
                 case EMERGENCY_LAND -> scoring.emergency(m, extra.getOrDefault(m.plane(), 0));
                 case GO_AROUND -> { scoring.breakCombo(); yield scoring.none(m); }
             };
+            if (e.manual() && m.plane().id() == vipId)
+                e = new ScoreEvent(m, e.coins() + loadout.vipBonus, true, e.perfect(), e.combo());
             events.add(e);
             coins += e.coins();
             if (e.manual()) manual++;
@@ -92,6 +126,10 @@ public final class Shift {
                 case TAKEOFF -> tookOff++;
                 case GO_AROUND -> goArounds++;
             }
+        }
+        if (vipId >= 0 && !vipLate) {
+            for (AirPlane p : waitingLandingPlanes())
+                if (p.id() == vipId && now() - p.arrivalTime() > VIP_LATE_TICKS) { vipLate = true; coins -= VIP_PENALTY; }
         }
         // 큐에서 기다리다 연료가 떨어진 비행기 = 플레이어가 놓친 것 → 콤보 끊김 (도착하자마자 선언은 제외)
         for (AirPlane p : handler.declaredLastStep())
@@ -115,7 +153,7 @@ public final class Shift {
             for (AirPlane p : waitingLandingPlanes())
                 if (now() - p.arrivalTime() <= 1 && !faults.containsKey(p.id())) fresh.add(p);
             if (t != null && !fresh.isEmpty())
-                faults.put(fresh.get(rand.nextInt(fresh.size())).id(), new Fault(t, next + 2 + rand.nextInt(2)));
+                faults.put(fresh.get(rand.nextInt(fresh.size())).id(), new Fault(t, next + rand.nextInt(2)));
         }
         Set<Integer> waiting = new HashSet<>();
         for (AirPlane p : waitingLandingPlanes()) waiting.add(p.id());
@@ -183,6 +221,29 @@ public final class Shift {
     }
 
     public Incidents incidents() { return incidents; }
+
+    /** 이번 근무의 이벤트 일정 전체 (브리핑 예보) */
+    public List<ShiftEvents.Event> forecast() { return plan; }
+
+    /** 지금 진행 중인 이벤트 */
+    public List<ShiftEvents.Event> activeEvents() {
+        List<ShiftEvents.Event> out = new ArrayList<>();
+        for (ShiftEvents.Event e : plan) if (e.activeAt(tick)) out.add(e);
+        return out;
+    }
+
+    /** 이번 step에 시작한 이벤트 */
+    public List<ShiftEvents.Event> startedThisStep() {
+        List<ShiftEvents.Event> out = new ArrayList<>();
+        for (ShiftEvents.Event e : plan) if (e.start() == tick) out.add(e);
+        return out;
+    }
+
+    /** VIP기 id (아직 없으면 −1) */
+    public int vipId()       { return vipId; }
+    public boolean isVip(int planeId) { return planeId == vipId; }
+    /** VIP기가 너무 오래 기다려 감점됐는지 */
+    public boolean vipLate() { return vipLate; }
 
     /** 불난 활주로에 소방차 출동 */
     public boolean dispatchTruck(int runway) { return incidents.dispatchTruck(runway); }

@@ -41,6 +41,14 @@ public final class Loadout {
     /** 긴급 카운트다운 추가 틱 (긴급 유예) */
     public int grace = 0;
 
+    // ── 이벤트 ──
+    /** 측풍이 실제로 활주로를 닫을 확률 (방풍 설비로 감소) */
+    public double windMul = 1;
+    /** 안개 중 자동 관제 추가 지연 (ILS로 감소) */
+    public int fogDelay = 2;
+    public double vipChanceMul = 1;
+    public int vipBonus = 100;
+
     public static Loadout base() { return new Loadout(); }
 
     /** 등급의 활주로 구성 */

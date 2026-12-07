@@ -22,6 +22,6 @@ public record GameRules(int shiftTicks, float tickSeconds, int declareAt, double
     /** 기본 근무: 활주로 용량 틱당 3에 부하 1.8 (약 60%) */
     public static GameRules base() {
         // minLimit 24: 느린 자동 관제(지연 4틱)에서도 긴급만 처리하는 플레이어의 근무당 긴급이 약 8건이 되도록 (16이면 14건)
-        return new GameRules(480, 0.75f, 8, 0.9, 0.9, 24, 48, 0.02, 9, 12, 20, 8);
+        return new GameRules(480, 0.75f, 8, 0.9, 0.9, 24, 48, 0.015, 9, 12, 20, 8);
     }
 }
