@@ -9,20 +9,25 @@ public final class TickTimer {
     private final float tickSeconds;
     private float acc;
     private boolean paused;
+    private float scale = 1;
 
     public TickTimer(float tickSeconds) { this.tickSeconds = tickSeconds; }
 
     /** @return 이번 프레임에 진행할 틱 수 (0 또는 1) */
     public int advance(float delta) {
         if (paused) return 0;
-        acc += Math.min(Math.max(delta, 0), tickSeconds);   // 한 프레임에 한 틱 분량까지만 쌓는다
-        if (acc < tickSeconds) return 0;
-        acc -= tickSeconds;
+        float len = tickSeconds * scale;
+        acc += Math.min(Math.max(delta, 0), len);           // 한 프레임에 한 틱 분량까지만 쌓는다
+        if (acc < len) return 0;
+        acc -= len;
         return 1;
     }
 
     /** 다음 틱까지 진행률 0..1 (틱 사이 보간용) */
-    public float alpha()                 { return Math.min(1f, acc / tickSeconds); }
+    public float alpha()                 { return Math.min(1f, acc / (tickSeconds * scale)); }
+    /** 틱 길이 배율 (슬로모션 = 3) */
+    public void setScale(float s)        { scale = s; }
+    public float scale()                 { return scale; }
     public boolean paused()              { return paused; }
     public void setPaused(boolean p)     { paused = p; }
     public float tickSeconds()           { return tickSeconds; }

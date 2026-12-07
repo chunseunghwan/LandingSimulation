@@ -37,4 +37,17 @@ class TickTimerTest {
         t.setPaused(false);
         assertEquals(1, t.advance(0.25f));   // 0.5 누적이 남아 있었다
     }
+
+    @Test
+    void scaleSlowsTicks() {
+        TickTimer t = new TickTimer(0.75f);
+        t.setScale(3);
+        int ticks = 0;
+        for (int i = 0; i < 72; i++) ticks += t.advance(0.0625f);  // 4.5초 (2진수로 정확한 값)
+        assertEquals(2, ticks);                                    // 2.25초에 한 틱
+        assertEquals(3f, t.scale());
+        t.setScale(1);
+        for (int i = 0; i < 12; i++) ticks += t.advance(0.0625f);  // 0.75초
+        assertEquals(3, ticks);
+    }
 }

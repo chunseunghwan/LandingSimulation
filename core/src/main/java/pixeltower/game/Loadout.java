@@ -49,6 +49,10 @@ public final class Loadout {
     public double vipChanceMul = 1;
     public int vipBonus = 100;
 
+    // ── 보조 조작 ──
+    public int slowmoUses = 1;
+    public float slowmoSeconds = 8;
+
     public static Loadout base() { return new Loadout(); }
 
     /** 등급의 활주로 구성 */

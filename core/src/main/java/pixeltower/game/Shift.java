@@ -151,9 +151,10 @@ public final class Shift {
             EmergencyType t = pickType();
             List<AirPlane> fresh = new ArrayList<>();
             for (AirPlane p : waitingLandingPlanes())
-                if (now() - p.arrivalTime() <= 1 && !faults.containsKey(p.id())) fresh.add(p);
+                if (p.arrivalTime() == now() && !faults.containsKey(p.id())) fresh.add(p);
+            // 방금 도착한 비행기가 1~2틱 뒤 선언 (자동 관제 지연 4틱 전): 그 사이 쌍안경에 연기로 보인다
             if (t != null && !fresh.isEmpty())
-                faults.put(fresh.get(rand.nextInt(fresh.size())).id(), new Fault(t, next + rand.nextInt(2)));
+                faults.put(fresh.get(rand.nextInt(fresh.size())).id(), new Fault(t, next + 1 + rand.nextInt(2)));
         }
         Set<Integer> waiting = new HashSet<>();
         for (AirPlane p : waitingLandingPlanes()) waiting.add(p.id());
