@@ -7,7 +7,7 @@ public record Settlement(List<Line> lines, int total, int sp, char grade) {
     public record Line(String label, int value) {}
 
     /** 합계 → SP 환산 비율 (업그레이드 비용 표의 단위에 맞춘다) */
-    public static final double SP_RATE = 0.1;
+    public static final double SP_RATE = 0.02;
 
     public static Settlement of(Shift s, Career c) {
         Loadout l = c.loadout();

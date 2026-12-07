@@ -14,7 +14,7 @@ public final class Tiers {
     private static final int[] RUNWAYS = {3, 3, 4, 5, 6, 8};
     private static final String[] NAMES = {"저급 공항", "일반 공항", "국내 공항", "국제 공항", "허브 공항", "메가 허브"};
     private static final String[] FILES = {"low", "general", "domestic", "intl", "hub", "megahub"};
-    private static final int[] SORTIES = {0, 0, 800, 2500, 6000, 12000, 22000};
+    private static final int[] SORTIES = {0, 0, 800, 2000, 4500, 8000, 13500};
     /** 등급 기본 도착률 배율: 활주로가 늘어나는 만큼 교통도 늘어난다 (부하율 약 60% 유지) */
     private static final double[] TRAFFIC = {1.0, 1.15, 1.4, 1.75, 2.1, 2.8};
 

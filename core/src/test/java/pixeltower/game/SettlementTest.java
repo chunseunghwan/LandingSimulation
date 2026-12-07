@@ -18,9 +18,9 @@ class SettlementTest {
         assertEquals(s.scoring().bestCombo() * 10, st.lines().get(4).value());
         assertEquals(150, st.lines().get(5).value());
         assertEquals(st.lines().stream().mapToInt(Settlement.Line::value).sum(), st.total());
-        assertEquals(Math.round(st.total() * 0.1), st.sp());
+        assertEquals(Math.round(st.total() * 0.02), st.sp());
         c.levels.put(10, 2);
-        assertEquals(Math.round(st.total() * 0.1 * 1.2), Settlement.of(s, c).sp());
+        assertEquals(Math.round(st.total() * 0.02 * 1.2), Settlement.of(s, c).sp());
     }
 
     @Test

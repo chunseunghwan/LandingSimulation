@@ -37,7 +37,7 @@ class TiersTest {
     @Test
     void sortieThresholds() {
         assertEquals(800, Tiers.sortiesFor(2));
-        assertEquals(22000, Tiers.sortiesFor(6));
+        assertEquals(13500, Tiers.sortiesFor(6));
         assertEquals(Integer.MAX_VALUE, Tiers.sortiesFor(7));
         assertFalse(Tiers.unlocks(3).isEmpty());
     }

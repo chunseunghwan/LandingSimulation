@@ -27,7 +27,7 @@ public final class Upgrades {
             u(8, TRAFFIC, "긴급 구조 보상", "긴급 보너스 +25%", "rescue", 0.25, 150, 5, 1, "fuel"),
             u(9, TRAFFIC, "야간 할증", "야간 근무 수당 +20%", "night", 0.20, 300, 5, 5, "night"),
             u(10, CONTROLLER, "성과 평가", "SP 배율 +10%", "sp", 0.10, 300, 5, 1, "star"),
-            u(11, INFRA, "공항 확장", "다음 등급으로 승급", "expand", 1, 1000, 5, 1, "expand"),
+            u(11, INFRA, "공항 확장", "다음 등급으로 승급", "expand", 1, 450, 5, 1, "expand"),
             u(12, INFRA, "고속 탈출 유도로", "자동 관제 지연 −1틱", "autoDelay", 1, 400, 2, 1, "taxi"),
             u(13, INFRA, "대기 큐 확장", "긴급 카드 +1장, 콤보 시간 +1틱", "queue", 1, 200, 3, 1, "queue"),
             u(14, SAFETY, "활주로 청소팀", "잔해 자동 청소 −5틱", "debris", 5, 150, 3, 3, "runway"),
