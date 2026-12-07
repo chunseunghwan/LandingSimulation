@@ -58,7 +58,7 @@ public class MainMenuScreen extends BaseScreen {
             }
             else if (b == cont) {
                 Career c = game.saveStore().load();
-                if (c == null) { message = "저장 파일을 읽을 수 없다"; cont.enabled = false; return; }
+                if (c == null) { message = "저장 파일을 읽을 수 없다 (이전 버전 저장은 이어할 수 없다)"; cont.enabled = false; return; }
                 game.go(new TowerScreen(game, c));
             }
             else if (b == sim) game.go(new SimulationMenuScreen(game));

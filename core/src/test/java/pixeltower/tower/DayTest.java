@@ -60,6 +60,17 @@ class DayTest {
     }
 
     @Test
+    void staffOnLockedRunwaysAreNotPaid() {
+        Career c = Career.start(1);
+        c.runways.add(false); c.runways.add(false); c.runways.add(false);   // 5개, 일반 공항은 3개만 열림
+        c.staff = 5;                                                        // 국내 공항 때 고용
+        c.gold = 1000;
+        c.dayProcessed = 15;
+        Career.DaySummary s = c.advanceDay(b, Stats.of(b, c));
+        assertEquals(3 * b.staffWage, s.wage());
+    }
+
+    @Test
     void stayingOnTheSameDayKeepsEarning() {
         Career c = Career.start(1);
         Balance q = Balance.defaults();

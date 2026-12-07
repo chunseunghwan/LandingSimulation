@@ -57,7 +57,7 @@ public final class Career {
         int extra = dayProcessed - target(b);
         int spGain = (int) Math.round((b.spBase + extra / b.spPerExtra) * s.spMul);
         int bonus = (int) Math.round(s.dayEndBonus * b.tierGoldMul[tier]);
-        int wage = (int) Math.round(staff * b.staffWage * s.wageMul * b.tierGoldMul[tier]);
+        int wage = (int) Math.round(Math.min(staff, openRunways(b)) * b.staffWage * s.wageMul * b.tierGoldMul[tier]);
         DaySummary sum = new DaySummary(day, dayProcessed, gold + bonus - dayGoldStart, rep - dayRepStart, spGain, wage, bonus);
         sp += spGain;
         gold = Math.max(0, gold + bonus - wage);

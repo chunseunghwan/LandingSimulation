@@ -206,9 +206,10 @@ public class TowerScreen extends BaseScreen {
         }
     }
 
-    /** Esc (선택 없음): 메뉴로 */
+    /** Esc (선택 없음): 저장하고 메뉴로 (하늘의 비행기는 저장하지 않는다) */
     void escape() {
         game.sfx().stop("siren");
+        save();
         game.go(new MainMenuScreen(game));
     }
 
