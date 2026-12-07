@@ -83,6 +83,9 @@ public final class Shift {
         return handler.reserveStrip(planeId, runwayIndex, airport.runways(), r -> false);
     }
 
+    /** 이번 틱에 이미 예약된 활주로인지 (화면의 배정 가능 표시용) */
+    public boolean runwayReserved(int runwayIndex) { return handler.runwayTaken(runwayIndex); }
+
     public StripBoard board() { return StripBoard.of(airport, handler, now(), loadout, rules.declareAt()); }
 
     public int tick()                       { return tick; }

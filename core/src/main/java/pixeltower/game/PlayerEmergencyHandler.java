@@ -44,7 +44,8 @@ public final class PlayerEmergencyHandler implements EmergencyHandler {
     public int stripReservation(int planeId) { return strips.getOrDefault(planeId, -1); }
     public boolean isReserved(AirPlane p)    { return strips.containsKey(p.id()); }
 
-    private boolean runwayTaken(int runwayIndex) {
+    /** 이번 틱에 카드나 스트립이 이미 예약한 활주로인지 */
+    public boolean runwayTaken(int runwayIndex) {
         if (strips.containsValue(runwayIndex)) return true;
         for (EmergencyCard c : cards) if (c.reservedRunway() == runwayIndex) return true;
         return false;

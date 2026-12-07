@@ -9,7 +9,7 @@ import pixeltower.PixelTowerGame;
  *
  * 인자 (화면 검증용):
  *   --screenshot=경로.png  N프레임 그린 뒤 PNG로 저장하고 종료
- *   --screen=menu|sim|report|report-compare|live|live-done|play|play-drag|gameover|shift-end   시작 화면
+ *   --screen=menu|sim|report|report-compare|live|live-done|play|play-select|gameover|shift-end   시작 화면
  *   --frames=N             스크린샷 전 그릴 프레임 수 (기본 30)
  */
 public class Lwjgl3Launcher {

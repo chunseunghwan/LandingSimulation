@@ -67,4 +67,11 @@ class GameBitsTest {
     static void assertBetween(double v, double lo, double hi) {
         assertTrue(v >= lo && v <= hi, v + " not in [" + lo + ", " + hi + "]");
     }
+
+    @Test
+    void planeTypeKoreanNames() {
+        assertEquals("소형", PlaneType.SMALL.nameKo());
+        assertEquals("중형", PlaneType.MEDIUM.nameKo());
+        assertEquals("대형", PlaneType.LARGE.nameKo());
+    }
 }

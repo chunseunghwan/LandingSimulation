@@ -71,7 +71,7 @@ public class PixelTowerGame extends Game {
             case "live" -> new LiveCompareScreen(this, "live");
             case "live-done" -> new LiveCompareScreen(this, "live-done");
             // 게임: 스크린샷 모드면 시드 1의 검증용 상태(멈춤), 아니면 바로 플레이
-            case "play", "play-drag" -> options.screenshot() ? new PlayScreen(this, 1, name) : new PlayScreen(this, System.nanoTime());
+            case "play", "play-select" -> options.screenshot() ? new PlayScreen(this, 1, name) : new PlayScreen(this, System.nanoTime());
             case "gameover" -> GameOverScreen.demo(this);
             case "shift-end" -> ShiftEndScreen.demo(this);
             default -> new MainMenuScreen(this);

@@ -2,17 +2,20 @@ package pixeltower.game;
 
 /** 기종: 스프라이트와 기본 수당 */
 public enum PlaneType {
-    SMALL(10, "planes/plane_small"),
-    MEDIUM(15, "planes/plane_medium"),
-    LARGE(25, "planes/plane_large");
+    SMALL(10, "planes/plane_small", "소형"),
+    MEDIUM(15, "planes/plane_medium", "중형"),
+    LARGE(25, "planes/plane_large", "대형");
 
     private final int payout;
-    private final String base;
+    private final String base, nameKo;
 
-    PlaneType(int payout, String base) {
+    PlaneType(int payout, String base, String nameKo) {
         this.payout = payout;
         this.base = base;
+        this.nameKo = nameKo;
     }
+
+    public String nameKo()          { return nameKo; }
 
     public int payout()             { return payout; }
     public String sprite()          { return base + ".png"; }
