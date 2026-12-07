@@ -71,7 +71,8 @@ public final class PlayLayout {
     // ───── 하늘 줄 긴급 카드 (유리창 위쪽) ─────
     public static final float SKY_Y = 150, SKY_STEP = 102;
 
-    public static float[] skyCardRect(int i) { return new float[]{8 + i * SKY_STEP, SKY_Y, STRIP_W, STRIP_H}; }
+    /** 한 줄에 3장, 4장째부터 아래 줄 (대기 큐 확장으로 최대 6장) */
+    public static float[] skyCardRect(int i) { return new float[]{8 + (i % 3) * SKY_STEP, SKY_Y - (i / 3) * (STRIP_H + 2), STRIP_W, STRIP_H}; }
 
     /** (x, y) 아래의 하늘 카드 번호 (n장 표시 중), 없으면 −1 */
     public static int skyCardAt(float x, float y, int n) {

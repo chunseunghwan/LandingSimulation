@@ -73,4 +73,17 @@ class PlayLayoutTest {
         assertEquals(-1, PlayLayout.skyCardAt(160, 122, 3));
         assertEquals(-1, PlayLayout.skyCardAt(105, 157, 3));   // 카드 사이
     }
+
+    @Test
+    void upToSixSkyCardsStayOnScreenWithoutOverlap() {   // 대기 큐 확장(#13) 최대 3레벨 → 6장
+        for (int i = 0; i < 6; i++) {
+            float[] r = PlayLayout.skyCardRect(i);
+            assertTrue(r[0] >= 0 && r[0] + r[2] <= 320 && r[1] >= PlayLayout.WINDOW_Y && r[1] + r[3] <= 180, "card " + i);
+            assertEquals(i, PlayLayout.skyCardAt(r[0] + 46, r[1] + 7, 6));
+            for (int j = 0; j < i; j++) {
+                float[] q = PlayLayout.skyCardRect(j);
+                assertFalse(r[0] < q[0] + q[2] && q[0] < r[0] + r[2] && r[1] < q[1] + q[3] && q[1] < r[1] + r[3], i + " overlaps " + j);
+            }
+        }
+    }
 }

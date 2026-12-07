@@ -26,7 +26,7 @@ public class UpgradeScreen extends BaseScreen {
     private Upgrade.Category tab = Upgrade.Category.TRAFFIC;
     private String message = "";
     private float time, messageAge = 9;
-    private double[] preview;
+    private volatile double[] preview;
 
     public UpgradeScreen(PixelTowerGame game, Career career) {
         super(game);
