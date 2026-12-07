@@ -4,7 +4,8 @@ package pixeltower.game;
 public enum PlaneType {
     SMALL(10, "planes/plane_small", "소형"),
     MEDIUM(15, "planes/plane_medium", "중형"),
-    LARGE(25, "planes/plane_large", "대형");
+    LARGE(25, "planes/plane_large", "대형"),
+    CARGO(8, "planes/plane_cargo", "화물");
 
     private final int payout;
     private final String base, nameKo;
@@ -21,11 +22,6 @@ public enum PlaneType {
     public String sprite()          { return base + ".png"; }
     public String emergencySprite() { return base + "_emergency.png"; }
 
-    /** id에서 결정적으로: 소형 50%, 중형 35%, 대형 15% */
-    public static PlaneType of(int planeId) {
-        int r = Mix.of(planeId, 0x51) % 100;
-        if (r < 50) return SMALL;
-        if (r < 85) return MEDIUM;
-        return LARGE;
-    }
+    /** id에서 결정적으로: 소형 50%, 중형 35%, 대형 15% (업그레이드 없는 기본 비율) */
+    public static PlaneType of(int planeId) { return Loadout.base().planeType(planeId); }
 }

@@ -331,7 +331,7 @@ public class PlayScreen extends BaseScreen {
         shift.step();
         for (ScoreEvent e : shift.scoreEvents()) {
             Movement m = e.movement();
-            anims.add(new Anim(m, PlaneType.of(m.plane().id()), new float[1]));
+            anims.add(new Anim(m, shift.loadout().planeType(m.plane().id()), new float[1]));
             if (e.coins() > 0) {
                 float[] at = PlaneAnimator.payoutSpot(m.kind(), runwayY[m.runwayIndex()]);
                 pops.add(new Pop(at[0], at[1], e.coins(), e.manual() || m.kind() == Movement.Kind.EMERGENCY_LAND,
@@ -437,7 +437,7 @@ public class PlayScreen extends BaseScreen {
         }
         moveCameras(batch, sx, sy);
         boolean alarm = !shift.cards().isEmpty();
-        batch.draw(game.art().tex("backgrounds/tier1_low_day.png"), 0, PlayLayout.WINDOW_Y);
+        batch.draw(game.art().tex(background()), 0, PlayLayout.WINDOW_Y);
         drawIncidentBands(batch);
         drawRunwayHints(batch);
         drawCircling(batch);
@@ -467,6 +467,8 @@ public class PlayScreen extends BaseScreen {
         drawMessages(batch);
         moveCameras(batch, -sx, -sy);
     }
+
+    private String background() { return Tiers.background(shift.loadout().tier, shift.loadout().night); }
 
     private void moveCameras(SpriteBatch batch, float dx, float dy) {
         if (dx == 0 && dy == 0) return;
@@ -573,7 +575,7 @@ public class PlayScreen extends BaseScreen {
 
     private void drawBinocular(SpriteBatch batch) {
         float[] f = binoFocus();
-        Texture bg = game.art().tex("backgrounds/tier1_low_day.png");
+        Texture bg = game.art().tex(background());
         float z = BINO_ZOOM;
         batch.draw(bg, f[0] - z * f[0], f[1] + z * (PlayLayout.WINDOW_Y - f[1]), bg.getWidth() * z, bg.getHeight() * z);
         Texture t = game.art().tex(PlaneType.SMALL.sprite());
@@ -702,7 +704,7 @@ public class PlayScreen extends BaseScreen {
         float yy = y + (sel ? 1 : 0);
         BitmapFont font = game.fonts().ui();
         small(batch, font, Callsigns.of(st.plane().id()), x + 8, yy + 12, 0, Align.left, INK);
-        small(batch, font, vip ? "VIP" : PlaneType.of(st.plane().id()).nameKo(), x + 33, yy + 12, 0, Align.left,
+        small(batch, font, vip ? "VIP" : shift.loadout().planeType(st.plane().id()).nameKo(), x + 33, yy + 12, 0, Align.left,
                 vip ? new Color(0.6f, 0.4f, 0f, 1f) : new Color(0.4f, 0.42f, 0.5f, 1f));
         if (reserved) {
             small(batch, font, "→ R" + (st.reservedRunway() + 1), x + 56, yy + 12, 0, Align.left, ASSIGNED);

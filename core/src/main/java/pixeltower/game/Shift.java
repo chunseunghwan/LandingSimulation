@@ -42,6 +42,7 @@ public final class Shift {
 
     /** events = 이벤트 일정 (null이면 시드로 정한다) */
     public Shift(GameRules rules, Loadout loadout, long seed, List<ShiftEvents.Event> events) {
+        rules = loadout.rules(rules);
         this.rules = rules;
         this.loadout = loadout;
         this.rand = new Random(seed);
@@ -60,6 +61,18 @@ public final class Shift {
     private int now() { return airport.getNow(); }
 
     /** 자동 관제가 쓰지 않을 활주로: 폐쇄 중이거나 하이재킹 정지 */
+    private int assistReady;
+
+    /** 부관제사(#29): 쿨다운마다 미배정 연료 부족 카드 하나를 비어 있는 활주로에 배정 */
+    private void assist() {
+        if (loadout.assistantCooldown <= 0 || tick < assistReady) return;
+        for (EmergencyCard c : cards()) {
+            if (c.type() != EmergencyType.FUEL || c.reservedRunway() >= 0) continue;
+            for (int r = 0; r < airport.runways().size(); r++)
+                if (assign(c.plane().id(), r) == AssignResult.OK) { assistReady = tick + loadout.assistantCooldown; return; }
+        }
+    }
+
     private int autoDelay() { return loadout.autoDelay + (active(ShiftEvents.Kind.FOG) ? loadout.fogDelay : 0); }
 
     /** 도착량 배율: step 중에는 airport.getNow()가 이번 틱 */
@@ -81,6 +94,7 @@ public final class Shift {
     public void step() {
         if (over()) return;
         scheduleFaults();
+        assist();
         airport.step();
         tick++;
         events.clear();

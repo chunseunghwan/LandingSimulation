@@ -26,7 +26,7 @@ public final class Scoring {
     public double multiplier()  { return Math.min(l.comboCap, 1 + 0.1 * combo); }
 
     private double base(Movement m) {
-        double b = PlaneType.of(m.plane().id()).payout() * l.payoutMul;
+        double b = l.planeType(m.plane().id()).payout() * l.payoutFactor();
         return m.kind() == Movement.Kind.TAKEOFF ? b * l.takeoffPayoutMul : b;
     }
 
@@ -50,7 +50,7 @@ public final class Scoring {
 
     public ScoreEvent emergency(Movement m, int extra) {
         bump();
-        double coins = (PlaneType.of(m.plane().id()).payout() * l.payoutMul + emergencyBonus * l.rescueMul + extra) * multiplier();
+        double coins = (l.planeType(m.plane().id()).payout() * l.payoutFactor() + emergencyBonus * l.rescueMul + extra) * multiplier();
         return new ScoreEvent(m, (int) Math.round(coins), false, false, combo);
     }
 

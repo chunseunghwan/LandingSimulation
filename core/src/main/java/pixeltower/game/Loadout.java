@@ -53,10 +53,46 @@ public final class Loadout {
     public int slowmoUses = 1;
     public float slowmoSeconds = 8;
 
+    // ── 교통·수익 ──
+    public double landingRateAdd = 0, takeoffRateAdd = 0;
+    /** 대형기 비율 (기본 15%), 화물기 비율 (기본 0) */
+    public double largeShare = 0.15, cargoShare = 0;
+    /** 야간 근무인지, 야간 수당 배율 */
+    public boolean night = false;
+    public double nightMul = 1;
+    /** 결산 SP 배율 */
+    public double spMul = 1;
+    /** 연료 부족 도착 확률 배율, 일반 착륙기 연료 추가 */
+    public double lowFuelMul = 1;
+    public int fuelAdd = 0;
+    /** 부관제사 쿨다운 틱 (0 = 없음) */
+    public int assistantCooldown = 0;
+
     public static Loadout base() { return new Loadout(); }
 
     /** 등급의 활주로 구성 */
-    public AirportConfig config() { return AirportConfig.assignment(); }
+    public AirportConfig config() { return Tiers.config(tier); }
+
+    /** 등급·업그레이드를 반영한 근무 규칙 (기본 Loadout이면 base 그대로) */
+    public GameRules rules(GameRules b) {
+        double tb = Tiers.trafficBase(tier);
+        return new GameRules(b.shiftTicks(), b.tickSeconds(), b.declareAt(),
+                b.landingRate() * tb + landingRateAdd, b.takeoffRate() * tb + takeoffRateAdd,
+                b.minLimit() + fuelAdd, b.maxLimit() + fuelAdd, b.lowFuelChance() * lowFuelMul,
+                b.lowFuelMin(), b.lowFuelMax(), b.emergencyBonus(), b.startHour());
+    }
+
+    /** 수당 배율 (야간 할증 포함) */
+    public double payoutFactor() { return payoutMul * (night ? nightMul : 1); }
+
+    /** id에서 결정적으로 기종: 화물 cargoShare, 대형 largeShare, 나머지는 소형:중형 = 50:35 */
+    public PlaneType planeType(int planeId) {
+        double r = (Mix.of(planeId, 0x51) % 10000) / 10000.0;
+        if (r < cargoShare) return PlaneType.CARGO;
+        if (r < cargoShare + largeShare) return PlaneType.LARGE;
+        double rest = (r - cargoShare - largeShare) / Math.max(1e-9, 1 - cargoShare - largeShare);
+        return rest < 50.0 / 85 ? PlaneType.SMALL : PlaneType.MEDIUM;
+    }
 
     public SchedulingPolicy policy() {
         return switch (algorithm) {
