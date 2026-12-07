@@ -31,6 +31,16 @@ public final class Loadout {
     /** 착륙 스트립 연료 경고: 제한 시간 ≤ 긴급 임계값 + warnRange */
     public int warnRange = 3;
 
+    // ── 긴급 유형·사건 ──
+    /** 틱마다 대기 착륙기 하나가 (연료 부족 외) 긴급을 일으킬 확률 */
+    public double typeChance = 0.008;
+    /** 화재 폐쇄 틱, 소방차 진화 틱, 잔해 자동 청소 틱 */
+    public int fireClose = 14, truckTicks = 3, debrisAutoClear = 20;
+    /** 유형별 발생 비중 배율 (조류 퇴치반·정비 점검) */
+    public double birdMul = 1, mechMul = 1;
+    /** 긴급 카운트다운 추가 틱 (긴급 유예) */
+    public int grace = 0;
+
     public static Loadout base() { return new Loadout(); }
 
     /** 등급의 활주로 구성 */

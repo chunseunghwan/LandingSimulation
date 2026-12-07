@@ -31,7 +31,7 @@ class ShiftTest {
         assertTrue(s.gameOver());
         assertFalse(s.finished());
         String text = s.accident().orElseThrow().text();
-        assertTrue(text.matches("\\d\\d:\\d\\d [A-Z0-9]{2}\\d{3} 연료 부족, 미배정"), text);
+        assertTrue(text.matches("\\d\\d:\\d\\d [A-Z0-9]{2}\\d{3} (연료 부족|엔진 화재), 미배정"), text);
         assertEquals(s.clock(), s.accident().get().clock());
         int t = s.tick();
         s.step();
