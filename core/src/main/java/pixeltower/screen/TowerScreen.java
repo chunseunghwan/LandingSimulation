@@ -238,6 +238,7 @@ public class TowerScreen extends BaseScreen {
             game.sfx().play("click");
             return;
         }
+        if (clickIncident(wx, wy)) return;
         int r = layout.runwayAt(wx, wy);
         if (r >= 0 && selected >= 0) {
             Plane s = tower.plane(selected);
@@ -321,7 +322,28 @@ public class TowerScreen extends BaseScreen {
 
     void onMass(TowerEvent e) { flash = 1; }
 
-    void onOtherEvent(TowerEvent e) { }
+    void onOtherEvent(TowerEvent e) {
+        switch (e.kind()) {
+            case FIRE -> { toast("R" + (e.runway() + 1) + " 엔진 화재! 활주로를 클릭해 소방차 출동", BAD); game.sfx().play("explosion"); shake(0.3f, 2); }
+            case TRUCK -> game.sfx().play("truck");
+            case DEBRIS -> {
+                if (e.text().equals("clear")) {
+                    float[] d = debrisPos(e.runway(), 0);
+                    popups.add(new Popup("+" + e.gold(), d[0] + 6, d[1] + 10, GOLD, time, false));
+                } else toast("R" + (e.runway() + 1) + " 조류 충돌 잔해! 클릭해서 치우기", BAD);
+            }
+            case EVENT_START -> {
+                banner = e.text();
+                bannerTime = time;
+                game.sfx().play("radio");
+            }
+            case VIP_LATE -> toast("VIP기가 너무 오래 기다린다 (보너스 없음)", BAD);
+            default -> { }
+        }
+    }
+
+    private String banner = "";
+    private float bannerTime = -9;
 
     static String repText(int rep) { return rep == 0 ? "" : " 평판 " + rep; }
 
@@ -393,9 +415,64 @@ public class TowerScreen extends BaseScreen {
         drawWeather(batch);
     }
 
-    void drawIncidents(SpriteBatch batch) { }
+    /** 잔해 k의 월드 위치 */
+    float[] debrisPos(int runway, int k) {
+        float[] r = layout.runwayRect(runway);
+        return new float[]{r[0] + 40 + k * 46, r[1] + 3};
+    }
+
+    void drawIncidents(SpriteBatch batch) {
+        for (Runway rw : tower.runways()) {
+            if (rw.index() >= layout.runways()) continue;
+            float[] r = layout.runwayRect(rw.index());
+            float cx = r[0] + r[2] / 2;
+            if (rw.fire() > 0) {
+                for (int k = -1; k <= 1; k++)
+                    batch.draw(game.art().tex("effects/fire_" + ((int) (time * 8) + k + 3) % 3 + ".png"), cx - 6 + k * 14, r[1] - 1);
+                if (rw.truck()) {
+                    batch.draw(game.art().tex("effects/firetruck_" + ((int) (time * 6) % 2) + ".png"), cx - 40, r[1] - 1);
+                } else if ((int) (time * 3) % 2 == 0) rect(batch, cx - 20, r[1] - 3, 40, 1, BAD);
+            }
+            for (int k = 0; k < rw.debris(); k++) {
+                float[] d = debrisPos(rw.index(), k);
+                batch.draw(game.art().tex("effects/debris_" + (k % 2) + ".png"), d[0], d[1], 12, 10);
+            }
+            if (rw.wind() > 0)
+                for (int k = 0; k < 6; k++) {
+                    float x = r[0] + ((time * 90 + k * 37) % r[2]);
+                    rect(batch, x, r[1] + 2 + (k % 3) * 3, 10, 1, new Color(0.85f, 0.92f, 1f, 0.8f));
+                }
+        }
+        int vip = tower.incidents().vipId();
+        Plane v = vip >= 0 ? tower.plane(vip) : null;
+        if (v != null && v.waiting()) {
+            float[] ps = pose(v);
+            Texture star = game.art().tex("icons/upgrade_star.png");
+            batch.draw(star, ps[0] - 5, ps[1] + 9, 10, 10);
+        }
+    }
 
     void drawWeather(SpriteBatch batch) { }
+
+    /** 화재(소방차)·잔해 클릭. 처리했으면 true */
+    boolean clickIncident(float wx, float wy) {
+        for (Runway rw : tower.runways()) {
+            if (rw.index() >= layout.runways()) continue;
+            for (int k = rw.debris() - 1; k >= 0; k--) {
+                float[] d = debrisPos(rw.index(), k);
+                if (wx >= d[0] - 3 && wx <= d[0] + 15 && wy >= d[1] - 3 && wy <= d[1] + 13) {
+                    tower.clearDebris(rw.index());
+                    game.sfx().play("sweep");
+                    return true;
+                }
+            }
+            if (rw.fire() > 0 && !rw.truck() && layout.runwayAt(wx, wy) == rw.index()) {
+                tower.dispatchTruck(rw.index());
+                return true;
+            }
+        }
+        return false;
+    }
 
     private void drawTerminal(SpriteBatch batch) {
         int idx = Math.min(4, (career.terminal + 1) / 2);
@@ -522,6 +599,26 @@ public class TowerScreen extends BaseScreen {
 
     void drawHud(SpriteBatch batch) {
         BitmapFont font = game.fonts().ui();
+        if (tower.incidents().foggy()) {
+            Color old = batch.getColor().cpy();
+            batch.setColor(1, 1, 1, 0.55f);
+            batch.draw(game.art().tex("overlays/fog.png"), 0, 0, 320, 180);
+            batch.setColor(old);
+        }
+        if (time - bannerTime < 2.5f) {
+            float a = Math.min(1, (2.5f - (time - bannerTime)) * 2);
+            rect(batch, 0, 112, 320, 18, new Color(0.9f, 0.6f, 0.1f, 0.85f * a));
+            font.setColor(new Color(0.1f, 0.05f, 0, a));
+            font.draw(batch, banner, 0, 126, 320, Align.center, false);
+            font.setColor(Color.WHITE);
+        }
+        float ex = 4;
+        for (Incidents.Active ev : tower.incidents().active()) {
+            if (ev.kind() == Incidents.Kind.VIP) continue;
+            String txt = ev.kind().nameKo() + " " + (int) Math.ceil(ev.left()) + "초";
+            small(batch, font, txt, ex, 163, 0, Align.left, GOLD);
+            ex += 44;
+        }
         // 위 막대
         rect(batch, 0, 166, 320, 14, new Color(0.04f, 0.05f, 0.09f, 0.82f));
         int target = career.target(b);
@@ -554,12 +651,13 @@ public class TowerScreen extends BaseScreen {
         drawOffscreenArrows(batch);
         drawRadar(batch);
         // 알림
-        float ty = 160;
+        float ty = tower.incidents().active().isEmpty() ? 160 : 154;
         for (int i = toasts.size() - 1; i >= 0; i--) {
             Toast t = toasts.get(i);
             float age = time - t.born();
             if (age > 3.5f) continue;
             float a = Math.min(1, (3.5f - age) * 2);
+            rect(batch, 2, ty - 7, NineButton.textWidth(font, t.text()) / 2 + 4, 7, new Color(0, 0, 0, 0.5f * a));
             small(batch, font, t.text(), 4, ty, 0, Align.left, new Color(t.color().r, t.color().g, t.color().b, a));
             ty -= 7;
         }
@@ -614,6 +712,7 @@ public class TowerScreen extends BaseScreen {
         float x = Math.min(250, ps[0] - camX + 8), y = Math.max(40, ps[1] - camY + 14);
         String line2 = pl.isLanding()
                 ? "연료 " + Math.max(0, (int) Math.ceil(pl.fuel())) + "초" + (pl.fault() != null ? " · " + pl.fault().kind().nameKo() : "")
+                  + (tower.incidents().isVip(pl.id()) ? " · VIP" : "")
                 : "남은 대기 " + Math.max(0, (int) Math.ceil(tower.stats().takeoffMaxWait - pl.waited())) + "초";
         rect(batch, x, y - 15, 66, 15, new Color(0.04f, 0.05f, 0.09f, 0.85f));
         small(batch, font, pl.callsign() + " " + pl.type().nameKo() + (pl.isLanding() ? " 착륙" : " 이륙"), x + 2, y - 1, 0, Align.left, TEXT);
@@ -682,6 +781,7 @@ public class TowerScreen extends BaseScreen {
     public static TowerScreen demo(PixelTowerGame game, String name) {
         Career c = Career.start(1);
         if (name.equals("skills")) { c.skills.put(11, 2); c.skills.put(3, 3); }
+        if (name.equals("play-incident")) { c.tier = 1; c.rep = 300; c.runways.add(false); c.runways.add(false); }
         if (name.equals("play-big")) {
             c.tier = 4;
             for (int i = 0; i < 10; i++) c.runways.add(i % 3 == 2);
@@ -698,6 +798,18 @@ public class TowerScreen extends BaseScreen {
         s.frozen = true;
         if (name.equals("day-done")) { c.dayProcessed = Math.max(c.dayProcessed, 21); c.staff = 1; s.advanceDay(); }
         if (name.equals("shop") || name.equals("skills")) { c.gold = 640; c.sp = 5; c.rep = 100; s.overlay = new UpgradeOverlay(s, name.equals("shop") ? 0 : 1); }
+        if (name.equals("play-incident")) {
+            Tower t = s.tower;
+            Plane f = t.spawnLanding(PlaneType.MEDIUM, 40), d = t.spawnLanding(PlaneType.SMALL, 40);
+            t.incidents().declare(f, EmergencyKind.ENGINE_FIRE);
+            t.incidents().declare(d, EmergencyKind.BIRD_STRIKE);
+            t.assign(f.id(), 0);
+            t.assign(d.id(), 2);
+            for (int i = 0; i < 90; i++) { t.update(0.05); s.time += 0.05f; }
+            t.incidents().start(Incidents.Kind.CROSSWIND, 30);
+            t.incidents().start(Incidents.Kind.FOG, 30);
+            s.events();
+        }
         if (name.equals("tierup")) s.overlay = new TierUpOverlay(s, 1);
         if (name.equals("demoted")) s.overlay = new DemotedOverlay(s, "일반 공항", 2);
         return s;

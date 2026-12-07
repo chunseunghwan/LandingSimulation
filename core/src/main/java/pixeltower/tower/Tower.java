@@ -74,6 +74,7 @@ public final class Tower {
         if (t == PlaneType.CARGO) fuel *= b.cargoFuelMul;
         if (rand.nextDouble() < s.lowFuelChance) fuel = b.lowFuelTime;
         Plane p = spawnLanding(t, fuel);
+        incidents.onArrival(p);
         incidents.maybeFault(p);
     }
 
@@ -225,6 +226,7 @@ public final class Tower {
         p.staffHandled = staff;
         p.perfectStart = !staff && now - p.readyAt <= b.perfectTime;
         p.state = Plane.State.USING;
+        p.startedAt = now;
         p.runway = r.index;
         p.stateTime = 0;
         p.stateLength = s.runwayTime + incidents.runwayPenalty();
@@ -338,6 +340,22 @@ public final class Tower {
         planes.removeIf(Plane::gone);
         events.add(new TowerEvent(TowerEvent.Kind.MASS_CLEARANCE, -1, -1, 0, 0, true, false, combo, Integer.toString(n)));
         return n;
+    }
+
+    // ---------------------------------------------------------------- 사고 조작
+
+    void emit(TowerEvent e) { events.add(e); }
+
+    /** 불난 활주로에 소방차 출동 (클릭) */
+    public boolean dispatchTruck(int runway) { return incidents.dispatchTruck(runway); }
+
+    /** 잔해 하나 치우기 (클릭): 골드 조금 */
+    public boolean clearDebris(int runway) {
+        if (!incidents.clearDebris(runway)) return false;
+        int g = (int) Math.round(2 * b.tierGoldMul[c.tier]);
+        c.gold += g;
+        events.add(new TowerEvent(TowerEvent.Kind.DEBRIS, -1, runway, g, 0, true, false, 0, "clear"));
+        return true;
     }
 
     // ---------------------------------------------------------------- 조회

@@ -20,7 +20,7 @@ public final class Plane {
     int slot = -1;
     int runway = -1;
     /** 처리 가능해진 시각 (PERFECT 판정) */
-    double readyAt;
+    double readyAt, startedAt;
     boolean emergency, staffHandled, massHandled, perfectStart;
     Fault fault;
 
