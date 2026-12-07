@@ -2,9 +2,12 @@ package pixeltower.game;
 
 import java.util.List;
 
-/** 근무 결산 (설계 §5.2): 항목 합계 → SP, 등급 도장 */
+/** 근무 결산 (설계 §5.2): 항목 합계 → SP(합계 × SP_RATE × 성과 평가 배율), 등급 도장 */
 public record Settlement(List<Line> lines, int total, int sp, char grade) {
     public record Line(String label, int value) {}
+
+    /** 합계 → SP 환산 비율 (업그레이드 비용 표의 단위에 맞춘다) */
+    public static final double SP_RATE = 0.1;
 
     public static Settlement of(Shift s, Career c) {
         Loadout l = c.loadout();
@@ -16,7 +19,7 @@ public record Settlement(List<Line> lines, int total, int sp, char grade) {
                 new Line("최고 콤보 " + s.scoring().bestCombo(), s.scoring().bestCombo() * 10),
                 new Line("무사고 보너스", 150 * c.tier));
         int total = lines.stream().mapToInt(Line::value).sum();
-        return new Settlement(lines, total, (int) Math.round(Math.max(0, total) * l.spMul),
+        return new Settlement(lines, total, (int) Math.round(Math.max(0, total) * SP_RATE * l.spMul),
                 grade(total, s.landed() + s.tookOff()));
     }
 

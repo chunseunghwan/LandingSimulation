@@ -54,6 +54,7 @@ public class PlayScreen extends BaseScreen {
     private static final Color BUBBLE = new Color(0.96f, 0.96f, 0.90f, 1f);
 
     private final Shift shift;
+    private final Career career;
     private final TickTimer timer;
     private final float[] runwayY;
     private final List<Anim> anims = new ArrayList<>();
@@ -79,16 +80,23 @@ public class PlayScreen extends BaseScreen {
     private record Bubble(String callsign, String line, String sub, float[] age) {}
     private record Banner(String text, Color color, float[] age) {}
 
-    public PlayScreen(PixelTowerGame game, long seed) { this(game, seed, null); }
+    /** 커리어 근무: 브리핑에서 만든 Shift를 플레이한다 */
+    public PlayScreen(PixelTowerGame game, Career career, Shift shift) { this(game, career, shift, null); }
 
-    /** demo: null(일반), "play"(봇과 60틱), "play-select"(첫 긴급 카드를 집은 상태), "play-incident"(화재·잔해·무전), "play-bino"(쌍안경) */
+    /** 스크린샷 데모: "play"(봇과 60틱), "play-select"(첫 긴급 카드를 집은 상태), "play-incident"(화재·잔해·무전), "play-bino"(쌍안경) */
     public PlayScreen(PixelTowerGame game, long seed, String demo) {
-        this(game, GameRules.base(), demoLoadout(demo), seed, demo);
+        this(game, demoCareer(demo), seed, demo);
     }
 
-    public PlayScreen(PixelTowerGame game, GameRules rules, Loadout loadout, long seed, String demo) {
+    private PlayScreen(PixelTowerGame game, Career career, long seed, String demo) {
+        this(game, career, new Shift(GameRules.base(), career.loadout(), seed), demo);
+    }
+
+    private PlayScreen(PixelTowerGame game, Career career, Shift shift, String demo) {
         super(game);
-        shift = new Shift(rules, loadout, seed);
+        this.career = career;
+        this.shift = shift;
+        Loadout loadout = shift.loadout();
         timer = new TickTimer(shift.rules().tickSeconds());
         runwayY = PlayLayout.runwayYs(shift.airport().runways().size());
         slowUses = loadout.slowmoUses;
@@ -96,10 +104,10 @@ public class PlayScreen extends BaseScreen {
         if (demo != null) setupDemo(demo);
     }
 
-    private static Loadout demoLoadout(String demo) {
-        Loadout l = Loadout.base();
-        if ("play-incident".equals(demo) || "play-bino".equals(demo)) l.tier = 3;
-        return l;
+    private static Career demoCareer(String demo) {
+        Career c = new Career(1);
+        if ("play-incident".equals(demo) || "play-bino".equals(demo)) c.tier = 3;
+        return c;
     }
 
     private void setupDemo(String demo) {
@@ -185,10 +193,10 @@ public class PlayScreen extends BaseScreen {
         if (shift.gameOver()) {                   // 폭발을 보여 준 뒤 게임 오버 화면
             explosionAge += delta;
             age(delta);
-            if (explosionAge >= EXPLOSION_SECONDS) game.go(new GameOverScreen(game, shift));
+            if (explosionAge >= EXPLOSION_SECONDS) game.go(new GameOverScreen(game, career, shift));
             return;
         }
-        if (shift.finished()) { game.go(new ShiftEndScreen(game, shift)); return; }
+        if (shift.finished()) { game.go(new SettlementScreen(game, career, shift)); return; }
 
         if (slowButton.update(p)) startSlowmo();
         else if (p.justPressed()) {

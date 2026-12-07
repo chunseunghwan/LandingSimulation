@@ -31,13 +31,13 @@ abstract class ShiftSummaryScreen extends BaseScreen {
     protected void update(float delta, Pointer p) {
         for (int i = 0; i < p.keys().size; i++)
             if (p.keys().get(i) == Input.Keys.ESCAPE) { game.go(new MainMenuScreen(game)); return; }
-        if (again.update(p)) game.go(new PlayScreen(game, System.nanoTime()));
+        if (again.update(p)) onAgain();
         else if (menu.update(p)) game.go(new MainMenuScreen(game));
     }
 
     @Override
     protected void draw(SpriteBatch batch) {
-        batch.draw(game.art().tex("backgrounds/tier1_low_day.png"), 0, PlayLayout.WINDOW_Y);
+        batch.draw(game.art().tex(pixeltower.game.Tiers.background(shift.loadout().tier, shift.loadout().night)), 0, PlayLayout.WINDOW_Y);
         batch.draw(game.art().tex("ui/window_frame.png"), 0, PlayLayout.WINDOW_Y);
         batch.draw(game.art().tex("ui/console_panel.png"), 0, 0);
         rect(batch, 0, 0, PixelViewport.WIDTH, PixelViewport.HEIGHT, DIM);
@@ -47,6 +47,9 @@ abstract class ShiftSummaryScreen extends BaseScreen {
         again.draw(batch, game.art(), font);
         menu.draw(batch, game.art(), font);
     }
+
+    /** 첫 번째 버튼 */
+    protected abstract void onAgain();
 
     /** 제목과 (있으면) 사고 경위 */
     protected abstract void drawHeader(SpriteBatch batch);

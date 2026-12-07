@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Align;
 import pixeltower.PixelTowerGame;
+import pixeltower.game.Career;
 import pixeltower.render.NineButton;
 import pixeltower.render.NineButton.Style;
 import pixeltower.render.PixelViewport;
@@ -18,6 +19,8 @@ public class MainMenuScreen extends BaseScreen {
 
     private final NineButton play, cont, sim, settings, quit;
     private final NineButton[] buttons;
+    private boolean confirmNew;
+    private String message = "";
 
     public MainMenuScreen(PixelTowerGame game) {
         super(game);
@@ -26,7 +29,8 @@ public class MainMenuScreen extends BaseScreen {
         sim = button("시뮬레이션", Style.GREEN, 2);
         settings = button("설정", Style.BLUE, 3);
         quit = button("종료", Style.RED, 4);
-        cont.enabled = settings.enabled = false;   // 이어하기(M5)·설정(M7)은 다음 마일스톤
+        settings.enabled = false;                  // 설정은 다음 마일스톤
+        cont.enabled = game.saveStore().exists();
         buttons = new NineButton[]{play, cont, sim, settings, quit};
     }
 
@@ -40,7 +44,23 @@ public class MainMenuScreen extends BaseScreen {
     protected void update(float delta, Pointer p) {
         for (NineButton b : buttons) {
             if (!b.update(p)) continue;
-            if (b == play) game.go(new PlayScreen(game, System.nanoTime()));
+            if (b == play) {
+                if (game.saveStore().exists() && !confirmNew) {
+                    confirmNew = true;
+                    play.label = "덮어쓰고 새로?";
+                    play.style = Style.RED;
+                    message = "저장된 커리어가 지워진다. 한 번 더 누르면 새로 시작";
+                    return;
+                }
+                Career c = new Career(System.nanoTime());
+                CareerBackdrop.save(game, c);
+                game.go(new BriefingScreen(game, c));
+            }
+            else if (b == cont) {
+                Career c = game.saveStore().load();
+                if (c == null) { message = "저장 파일을 읽을 수 없다"; cont.enabled = false; return; }
+                game.go(new BriefingScreen(game, c));
+            }
             else if (b == sim) game.go(new SimulationMenuScreen(game));
             else if (b == quit) Gdx.app.exit();
             return;
@@ -56,7 +76,8 @@ public class MainMenuScreen extends BaseScreen {
         BitmapFont font = game.fonts().ui();
         for (NineButton b : buttons) b.draw(batch, game.art(), font);
         font.setColor(new Color(1f, 0.85f, 0.4f, 1f));
-        font.draw(batch, "준비 중", cont.x + cont.w + 4, cont.y + 13);
+        font.draw(batch, "준비 중", settings.x + settings.w + 4, settings.y + 13);
+        if (!message.isEmpty()) small(batch, font, message, 0, 26, PixelViewport.WIDTH, Align.center, new Color(1f, 0.6f, 0.5f, 1f));
 
         font.setColor(new Color(0.85f, 0.9f, 1f, 1f));
         font.draw(batch, "공항 이착륙 시뮬레이션 · Baseline vs LRU", 0, 12, PixelViewport.WIDTH, Align.center, false);

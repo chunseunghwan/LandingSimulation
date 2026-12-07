@@ -12,14 +12,10 @@ import pixeltower.render.Art;
 import pixeltower.render.Fonts;
 import pixeltower.render.PixelScreenViewport;
 import pixeltower.render.Pointer;
-import pixeltower.screen.BaseScreen;
-import pixeltower.screen.GameOverScreen;
-import pixeltower.screen.LiveCompareScreen;
-import pixeltower.screen.MainMenuScreen;
-import pixeltower.screen.PlayScreen;
-import pixeltower.screen.ReportScreen;
-import pixeltower.screen.ShiftEndScreen;
-import pixeltower.screen.SimulationMenuScreen;
+import pixeltower.render.Sfx;
+import pixeltower.game.Career;
+import pixeltower.game.SaveStore;
+import pixeltower.screen.*;
 
 import java.util.zip.Deflater;
 
@@ -41,6 +37,8 @@ public class PixelTowerGame extends Game {
     private Art art;
     private PixelScreenViewport viewport;
     private Pointer pointer;
+    private Sfx sfx;
+    private SaveStore saveStore;
     private int frame;
     private float shotWait;
 
@@ -56,6 +54,11 @@ public class PixelTowerGame extends Game {
         viewport = new PixelScreenViewport();
         viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         pointer = new Pointer();
+        sfx = new Sfx();
+        sfx.setMuted(options.screenshot());
+        saveStore = options.screenshot()
+                ? new SaveStore(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "pixeltower-screenshot-save.properties"))
+                : SaveStore.standard();
         Gdx.input.setInputProcessor(pointer);
         setScreen(screenFor(options.screen()));
     }
@@ -71,9 +74,13 @@ public class PixelTowerGame extends Game {
             case "live" -> new LiveCompareScreen(this, "live");
             case "live-done" -> new LiveCompareScreen(this, "live-done");
             // 게임: 스크린샷 모드면 시드 1의 검증용 상태(멈춤), 아니면 바로 플레이
-            case "play", "play-select", "play-incident", "play-bino" -> options.screenshot() ? new PlayScreen(this, 1, name) : new PlayScreen(this, System.nanoTime());
+            case "play", "play-select", "play-incident", "play-bino" -> options.screenshot() ? new PlayScreen(this, 1, name) : new BriefingScreen(this, new Career(System.nanoTime()));
             case "gameover" -> GameOverScreen.demo(this);
-            case "shift-end" -> ShiftEndScreen.demo(this);
+            case "briefing" -> BriefingScreen.demo(this);
+            case "settlement", "shift-end" -> SettlementScreen.demo(this);
+            case "upgrade" -> UpgradeScreen.demo(this);
+            case "tierup" -> TierUpScreen.demo(this);
+            case "ending" -> EndingScreen.demo(this);
             default -> new MainMenuScreen(this);
         };
     }
@@ -131,6 +138,7 @@ public class PixelTowerGame extends Game {
         batch.dispose();
         fonts.dispose();
         art.dispose();
+        sfx.dispose();
     }
 
     public SpriteBatch batch()             { return batch; }
@@ -138,5 +146,7 @@ public class PixelTowerGame extends Game {
     public Art art()                       { return art; }
     public PixelScreenViewport viewport()  { return viewport; }
     public Pointer pointer()               { return pointer; }
+    public Sfx sfx()                       { return sfx; }
+    public SaveStore saveStore()           { return saveStore; }
     public LaunchOptions options()         { return options; }
 }
