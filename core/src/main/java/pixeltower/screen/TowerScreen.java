@@ -144,6 +144,9 @@ public class TowerScreen extends BaseScreen {
     final NineButton nextDay = new NineButton("다음 날로 →", NineButton.Style.GREEN, 122, 1, 76, 14);
     final NineButton shop = new NineButton("상점", NineButton.Style.BLUE, 3, 1, 40, 14);
     final NineButton skills = new NineButton("능력치", NineButton.Style.BLUE, 46, 1, 46, 14);
+    /** 확대·축소 버튼: 노트북 터치패드처럼 휠이 없거나 잘 안 먹을 때 */
+    final NineButton zoomIn = new NineButton("+", NineButton.Style.BLUE, 297, 44, 16, 13);
+    final NineButton zoomOut = new NineButton("-", NineButton.Style.BLUE, 297, 29, 16, 13);
     static final float MASS_X = 304, MASS_Y = 14, MASS_R = 11;
 
     /** HUD 버튼. 입력을 먹었으면 true */
@@ -155,6 +158,11 @@ public class TowerScreen extends BaseScreen {
         boolean onMass = Math.hypot(p.x() - MASS_X, p.y() - MASS_Y) <= MASS_R + 1;
         if ((onMass && p.justReleased()) || p.keys().contains(Input.Keys.SPACE)) { mass(); return true; }
         if (onMass && (p.justPressed() || p.down())) return true;
+        zoomIn.enabled = zoom > ZOOM_MIN + 1e-4f;
+        zoomOut.enabled = zoom < zoomMax() - 1e-4f;
+        if (zoomIn.update(p)) { zoomAt(1 / 1.25f, 160, 90); game.sfx().play("click"); return true; }
+        if (zoomOut.update(p)) { zoomAt(1.25f, 160, 90); game.sfx().play("click"); return true; }
+        if ((zoomIn.contains(p.x(), p.y()) || zoomOut.contains(p.x(), p.y())) && (p.justPressed() || p.justReleased())) return true;
         return p.y() < 16 && (p.justPressed() || p.justReleased());
     }
 
@@ -702,6 +710,10 @@ public class TowerScreen extends BaseScreen {
         rect(batch, 0, 0, 320, 16, new Color(0.04f, 0.05f, 0.09f, 0.82f));
         nextDay.enabled = career.canAdvance(b);
         nextDay.draw(batch, game.art(), font);
+        zoomIn.enabled = zoom > ZOOM_MIN + 1e-4f;
+        zoomOut.enabled = zoom < zoomMax() - 1e-4f;
+        zoomIn.draw(batch, game.art(), font);
+        zoomOut.draw(batch, game.art(), font);
         shop.draw(batch, game.art(), font);
         skills.draw(batch, game.art(), font);
         if (career.sp > 0) {
@@ -826,6 +838,7 @@ public class TowerScreen extends BaseScreen {
         TowerScreen s = new TowerScreen(game, c, Balance.defaults());
         DemoDriver.warmUp(s, name);
         if (name.equals("play-big")) { s.zoom = s.zoomMax(); s.clampCam(); }
+        if (name.equals("play-zoom")) s.zoomAt(1 / 1.25f / 1.25f, 160, 90);
         s.frozen = true;
         if (name.equals("day-done")) { c.dayProcessed = Math.max(c.dayProcessed, 21); c.staff = 1; s.advanceDay(); }
         if (name.equals("shop") || name.equals("skills")) { c.gold = 640; c.sp = 5; c.rep = 100; s.overlay = new UpgradeOverlay(s, name.equals("shop") ? 0 : 1); }
