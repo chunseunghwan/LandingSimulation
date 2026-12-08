@@ -19,8 +19,8 @@ import pixeltower.tower.*;
 import java.util.*;
 
 /**
- * 게임 모드 플레이 화면 (요청서 v2 §3). 위에서 본 공항을 마우스로 움직이며(빈 곳 드래그·방향키),
- * 비행기를 클릭 → 초록 활주로를 클릭해 처리한다. 대기열 UI는 없다.
+ * 게임 모드 플레이 화면 (요청서 v2 §3). 기본은 공항 전체가 한눈에 보이는 화면(활주로가 늘면 자동으로 멀리서),
+ * 휠로 확대하면 빈 곳 드래그·방향키로 움직인다. 비행기를 클릭하면 빈 활주로로 보낸다. 대기열 UI는 없다.
  * 상점·능력치·Day 완료·강등은 이 화면 위의 오버레이 (열면 일시정지).
  */
 public class TowerScreen extends BaseScreen {
@@ -84,17 +84,21 @@ public class TowerScreen extends BaseScreen {
     void rebuildLayout() {
         tower.refresh();
         layout = new WorldLayout(career.runways.size());
-        clampCam();
+        fitAll();
     }
 
-    private void centerOnRunways() {
-        camX = 0;
-        camY = 0;
-        clampCam();
+    private void centerOnRunways() { fitAll(); }
+
+    /** 공항 전체를 한눈에 (기본 화면). 활주로가 늘면 자동으로 더 멀리서 본다 */
+    void fitAll() {
+        float[] v = layout.fitView();
+        zoom = v[0];
+        camX = v[1];
+        camY = v[2];
     }
 
-    /** 공항 전체가 들어오는 최대 축소 */
-    float zoomMax() { return Math.max(1, Math.max(layout.width() / (float) WorldLayout.VIEW_W, layout.height() / (float) WorldLayout.VIEW_H)); }
+    /** 최대 축소 = 공항 전체 화면 */
+    float zoomMax() { return layout.fitView()[0]; }
 
     /** 화면 점(px, py)을 고정한 채로 확대·축소 */
     void zoomAt(float factor, float px, float py) {
@@ -112,6 +116,7 @@ public class TowerScreen extends BaseScreen {
 
     void clampCam() {
         zoom = Math.max(ZOOM_MIN, Math.min(zoomMax(), zoom));
+        if (zoom >= zoomMax() - 1e-4f) { fitAll(); return; }
         float[] c = layout.clampCamera(camX, camY, zoom);
         camX = c[0];
         camY = c[1];
@@ -393,13 +398,19 @@ public class TowerScreen extends BaseScreen {
     private void drawWorld(SpriteBatch batch) {
         boolean night = career.night(b);
         Texture grass = game.art().tex(night ? "top/grass_night.png" : "top/grass_day.png");
-        for (float x = 0; x < layout.width(); x += 32)
-            for (float y = 0; y < layout.height(); y += 32) batch.draw(grass, x, y);
+        // 공항 밖(전체 화면에서 남는 가장자리)까지 잔디로 채운다
+        float gx0 = (float) Math.floor(Math.min(0, camX) / 32) * 32, gy0 = (float) Math.floor(Math.min(0, camY) / 32) * 32;
+        float gx1 = Math.max(layout.width(), camX + WorldLayout.VIEW_W * zoom), gy1 = Math.max(layout.height(), camY + WorldLayout.VIEW_H * zoom);
+        for (float x = gx0; x < gx1; x += 32)
+            for (float y = gy0; y < gy1; y += 32) batch.draw(grass, x, y);
         // 계류장·유도로
-        rect(batch, 0, 0, 262, WorldLayout.APRON_H, night ? new Color(0.28f, 0.29f, 0.33f, 1) : new Color(0.55f, 0.56f, 0.6f, 1));
-        rect(batch, 0, WorldLayout.APRON_H - 2, 262, 2, new Color(0.9f, 0.8f, 0.3f, 0.6f));
-        float top = layout.runwayRect(layout.runways() - 1)[1] + WorldLayout.RUNWAY_H;
-        rect(batch, WorldLayout.TAXI_X, WorldLayout.APRON_H, 7, top - WorldLayout.APRON_H, night ? new Color(0.24f, 0.25f, 0.29f, 1) : new Color(0.38f, 0.39f, 0.43f, 1));
+        float apronW = layout.apronWidth();
+        rect(batch, 0, 0, apronW, WorldLayout.APRON_H, night ? new Color(0.28f, 0.29f, 0.33f, 1) : new Color(0.55f, 0.56f, 0.6f, 1));
+        rect(batch, 0, WorldLayout.APRON_H - 2, apronW, 2, new Color(0.9f, 0.8f, 0.3f, 0.6f));
+        for (int c = 0; c < layout.columns(); c++) {
+            float top = layout.runwayRect(layout.topOfColumn(c))[1] + WorldLayout.RUNWAY_H;
+            rect(batch, layout.taxiX(c), WorldLayout.APRON_H, 7, top - WorldLayout.APRON_H, night ? new Color(0.24f, 0.25f, 0.29f, 1) : new Color(0.38f, 0.39f, 0.43f, 1));
+        }
         drawTerminal(batch);
         Plane hov = hover >= 0 ? tower.plane(hover) : null;
         int preview = hov != null && hov.waiting() && hov.state() != Plane.State.INBOUND ? tower.bestRunway(hov) : -1;
@@ -417,7 +428,7 @@ public class TowerScreen extends BaseScreen {
         List<Plane> order = new ArrayList<>(tower.planes());
         order.sort(Comparator.comparingDouble(pl -> pose(pl)[3]));
         for (Plane pl : order) drawPlane(batch, pl, false, pl.id() == hover);
-        if (night) rect(batch, 0, 0, layout.width(), layout.height(), new Color(0.05f, 0.05f, 0.2f, 0.25f));
+        if (night) rect(batch, camX - 8, camY - 8, WorldLayout.VIEW_W * zoom + 16, WorldLayout.VIEW_H * zoom + 16, new Color(0.05f, 0.05f, 0.2f, 0.25f));
         drawWeather(batch);
     }
 
@@ -663,9 +674,6 @@ public class TowerScreen extends BaseScreen {
         }
         if (tower.staffCombo() >= 2 && tower.staffComboMultiplier() > 1)
             small(batch, font, "직원 콤보 " + tower.staffCombo() + "  ×" + String.format("%.2f", tower.staffComboMultiplier()), 200, 151, 116, Align.right, REP);
-        // 처음 안내
-        if (career.day == 1 && career.dayProcessed < 3)
-            small(batch, font, "비행기를 클릭하면 비어 있는 활주로로 바로 보낸다", 0, 30, 320, Align.center, GOOD);
         drawTooltip(batch, font);
         drawOffscreenArrows(batch);
         drawRadar(batch);
@@ -752,9 +760,9 @@ public class TowerScreen extends BaseScreen {
         }
     }
 
-    /** 레이더 능력치: 오른쪽 위 미니맵 */
+    /** 레이더 능력치: 오른쪽 위 미니맵. 공항 전체가 보일 때는 필요 없으니 확대했을 때만 */
     private void drawRadar(SpriteBatch batch) {
-        if (tower.stats().radar <= 0) return;
+        if (tower.stats().radar <= 0 || zoom >= zoomMax() - 1e-4f) return;
         float s = 0.14f, w = layout.width() * s, h = layout.height() * s, x = 316 - w, y = 150 - h;
         rect(batch, x - 1, y - 1, w + 2, h + 2, new Color(0, 0, 0, 0.7f));
         rect(batch, x, y, w, h, new Color(0.1f, 0.25f, 0.15f, 0.8f));
