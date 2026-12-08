@@ -474,7 +474,7 @@ def upgrade_icon(kind):
 
 def tier_badge(i):
     img = new(24, 24); d = ImageDraw.Draw(img)
-    cols = [(150, 110, 80), (170, 170, 180), (120, 180, 120), (90, 150, 230), (180, 110, 230), (250, 200, 60)]
+    cols = [(150, 110, 80), (170, 170, 180), (120, 180, 120), (90, 150, 230), (180, 110, 230), (250, 200, 60), (60, 70, 140)]
     c = cols[i]; dk = tuple(max(0, v - 70) for v in c)
     pts = [(12, 1), (22, 6), (22, 17), (12, 22), (2, 17), (2, 6)]
     d.polygon(pts, fill=dk); d.polygon([(12, 3), (20, 7), (20, 16), (12, 20), (4, 16), (4, 7)], fill=c)
@@ -559,8 +559,8 @@ def main():
     save(label("TIER UP!", GOLD, 3), "ui/text_tierup.png")
     for k in ("runway", "traffic", "fuel", "pay", "queue", "radar", "assistant", "slowmo"):
         save(upgrade_icon(k), f"icons/upgrade_{k}.png")
-    names = ["low", "general", "domestic", "intl", "hub", "megahub"]
-    for i in range(6):
+    names = ["low", "general", "domestic", "intl", "hub", "megahub", "space"]
+    for i in range(7):
         save(tier_badge(i), f"icons/tier_{i+1}_{names[i]}.png")
 
 if __name__ == "__main__":

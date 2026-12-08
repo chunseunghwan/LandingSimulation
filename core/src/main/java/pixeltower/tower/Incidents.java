@@ -116,6 +116,11 @@ public final class Incidents {
         return g * b.tierGoldMul[t.career().tier];
     }
 
+    /** 처리 보너스 평판 (등급 배율 전): VIP를 시간 안에 처리 */
+    int repBonus(Plane p) {
+        return p.id == vipId && p.startedAt - p.readyAt <= b.vipWindow ? b.vipRep : 0;
+    }
+
     boolean dispatchTruck(int runway) {
         Runway r = t.runway(runway);
         if (r.fire <= 0 || r.truck) return false;

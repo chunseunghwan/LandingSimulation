@@ -56,14 +56,14 @@ class ProgressionTest {
     static Result career(long seed, int maxDays) {
         Balance b = Balance.defaults();
         Career c = Career.start(seed);
-        int[] day = new int[5];
-        double[] hours = new double[5];
+        int[] day = new int[b.tiers()];
+        double[] hours = new double[b.tiers()];
         Arrays.fill(day, -1);
         Arrays.fill(hours, -1);
         day[0] = 1; hours[0] = 0;
         double total = 0, dayTotal = 0;
         int days = 0, demotions = 0, lastTier = 0, promoDays = 0, otherDays = 0, promoBuys = 0, otherBuys = 0;
-        while (c.day <= maxDays && c.tier < 4) {
+        while (c.day <= maxDays && c.tier < b.tiers() - 1) {
             Tower t = new Tower(b, c, seed * 1000 + c.day);
             double clock = 0, next = 0;
             while (!c.canAdvance(b) && clock < 3600) {
@@ -115,6 +115,7 @@ class ProgressionTest {
         assertTrue(r.dayReached()[1] > 0 && r.dayReached()[1] <= 10, "국내 공항: " + info);
         assertTrue(r.dayReached()[4] > 0, "메가 허브 도달: " + info);
         assertTrue(r.hoursReached()[4] >= 0.4 && r.hoursReached()[4] <= 12, "메가 허브까지 시간 (최적 봇 0.4~12시간): " + info);
+        assertTrue(r.dayReached()[5] > r.dayReached()[4], "스페이스 공항 도달: " + info);
         assertTrue(r.avgDayMinutes() >= 1 && r.avgDayMinutes() <= 6, "하루 1~6분 (소티량 상한 없음 → 소티량을 사면 짧아진다): " + info);
         assertTrue(r.buysAfterPromotion() >= 2 * r.buysOther(), "계단식: 승급 직후 몰아서 산다 " + info);
     }

@@ -50,7 +50,7 @@ public final class Career {
     /** Day 완료 연출 내용 */
     /** cleanSp = 무사고 보너스 SP (sp에 포함), cleanStreak = 넘어간 뒤 연속 무사고일 */
     public record DaySummary(int day, int processed, int goldEarned, int repDelta, int sp, int wage, int bonus,
-                             int cleanSp, int cleanStreak) {}
+                             int cleanSp, int cleanStreak, int cleanRep) {}
 
     /** 무사고 연속 골드 배율 */
     public double cleanGoldMul(Balance b) { return 1 + b.cleanGold * Math.min(cleanStreak, b.cleanGoldCap); }
@@ -68,8 +68,10 @@ public final class Career {
         int spGain = (int) Math.round((b.spBase + extra / b.spPerExtra) * s.spMul) + cleanSp;
         int bonus = (int) Math.round(s.dayEndBonus * b.tierGoldMul[tier]);
         int wage = (int) Math.round(Math.min(staff, openRunways(b)) * b.staffWage * s.wageMul * b.tierGoldMul[tier]);
+        int cleanRep = clean ? (int) Math.round(b.cleanRep * Math.min(cleanStreak, b.cleanGoldCap) * b.tierRepMul[tier]) : 0;
+        rep += cleanRep;
         DaySummary sum = new DaySummary(day, dayProcessed, gold + bonus - dayGoldStart, rep - dayRepStart, spGain, wage, bonus,
-                cleanSp, cleanStreak);
+                cleanSp, cleanStreak, cleanRep);
         sp += spGain;
         gold = Math.max(0, gold + bonus - wage);
         day++;

@@ -43,7 +43,7 @@ final class DayOverlay implements TowerScreen.Overlay {
                 {"평판 변화", sign(sum.repDelta())},
                 {"하루 마감 보너스", sum.bonus() > 0 ? "+" + sum.bonus() : "-"},
                 {"직원 급여", sum.wage() > 0 ? "−" + sum.wage() : "-"},
-                {"무사고", sum.cleanSp() > 0 ? sum.cleanStreak() + "일 연속 · SP +" + sum.cleanSp() : "사고 있음 (연속 끊김)"},
+                {"무사고", sum.cleanSp() > 0 ? sum.cleanStreak() + "일 연속 · SP +" + sum.cleanSp() + " · 평판 +" + String.format("%,d", sum.cleanRep()) : "사고 있음 (연속 끊김)"},
                 {"SP", "+" + sum.sp()},
         };
         float ry = y + h - 30;

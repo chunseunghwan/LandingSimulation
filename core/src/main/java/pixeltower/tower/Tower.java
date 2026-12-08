@@ -315,7 +315,7 @@ public final class Tower {
         c.gold += gold;
         c.dayProcessed++;
         c.totalHandled++;
-        int rep = gainRep(rescue ? b.repRescue : b.repNormal);
+        int rep = gainRep((rescue ? b.repRescue : b.repNormal) + incidents.repBonus(p));
         events.add(new TowerEvent(rescue ? TowerEvent.Kind.RESCUED : TowerEvent.Kind.HANDLED, p.id, runway, gold, rep,
                 manual, perfect, manual ? combo : 0, p.fault != null ? p.fault.kind.nameKo() : ""));
     }

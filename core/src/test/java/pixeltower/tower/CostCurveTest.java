@@ -22,7 +22,7 @@ class CostCurveTest {
     }
 
     @Test
-    void shopPricesFollowTheCurveAndDoNotScaleWithTier() {
+    void shopPricesFollowTheCurveTimesTierGold() {
         Career c = Career.start(1);
         c.gold = 1_000_000;
         int first = Shop.cost(b, c, Shop.Item.TERMINAL);
@@ -31,7 +31,7 @@ class CostCurveTest {
         assertEquals(Math.round(b.costTerminal * b.costEarly), Shop.cost(b, c, Shop.Item.TERMINAL));
         int beforePromote = Shop.cost(b, c, Shop.Item.TERMINAL);
         c.tier = 2;
-        assertEquals(beforePromote, Shop.cost(b, c, Shop.Item.TERMINAL), "승급하면 같은 값이 상대적으로 싸진다 (계단)");
+        assertEquals(Math.round(beforePromote * b.tierGoldMul[2]), Shop.cost(b, c, Shop.Item.TERMINAL), 1, "등급 골드 배율만큼 비싸진다");
     }
 
     @Test

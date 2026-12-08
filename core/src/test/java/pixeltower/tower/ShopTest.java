@@ -106,8 +106,34 @@ class ShopTest {
     @Test
     void maxTierCannotPromote() {
         Career c = rich();
-        c.tier = 4;
-        c.rep = 1_000_000;
+        c.tier = b.tiers() - 1;
+        c.rep = 100_000_000;
         assertEquals(Shop.Block.MAX, Shop.block(b, c, Shop.Item.PROMOTE));
+    }
+
+    /** 등급: 일반 → 국내 → 국제 → 허브 → 메가 허브 → 스페이스. 승급 골드는 그 시점 보유 골드 수준 */
+    @Test
+    void sixTiersUpToSpace() {
+        assertArrayEquals(new String[]{"일반 공항", "국내 공항", "국제 공항", "허브 공항", "메가 허브", "스페이스 공항"}, b.tierNames);
+        assertEquals(200_000, b.tierGold[3], "평판 1만 → 허브: 20만 골드");
+        assertEquals(3_000_000, b.tierGold[4], "평판 10만 → 메가 허브: 300만 골드");
+        assertEquals(b.tiers(), b.tierRep.length);
+        assertEquals(b.tiers(), b.tierRunways.length);
+        assertEquals(b.tiers(), b.tierRepMul.length);
+        assertEquals(b.tiers(), b.tierGoldMul.length);
+        assertEquals(b.tiers(), b.foreignLossMul.length);
+    }
+
+    /** 골드 업그레이드도 등급 골드 배율만큼 비싸진다 (소티량만 비싸던 불균형 해소) */
+    @Test
+    void shopPricesScaleWithTier() {
+        Career c = rich();
+        int t0 = Shop.cost(b, c, Shop.Item.STAFF);
+        c.tier = 3;
+        assertEquals(Math.round(t0 * b.tierGoldMul[3]), Shop.cost(b, c, Shop.Item.STAFF), 1);
+        for (int i = 0; i < 7; i++) c.runways.add(false);   // 활주로 9개 = 레벨 7
+        c.staff = 7;
+        assertTrue(Shop.cost(b, c, Shop.Item.STAFF) > 20_000, "직원 7레벨 (허브): " + Shop.cost(b, c, Shop.Item.STAFF));
+        assertTrue(Shop.cost(b, c, Shop.Item.RUNWAY) > 15_000, "활주로 10번째 (허브): " + Shop.cost(b, c, Shop.Item.RUNWAY));
     }
 }

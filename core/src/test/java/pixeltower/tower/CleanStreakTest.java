@@ -92,4 +92,33 @@ class CleanStreakTest {
         assertEquals(1, c.dayAccidents, "레벨 1: 하루 1회");
         assertEquals(0, c.cleanStreak);
     }
+
+    /** 무사고로 다음 날: 평판도 연속일만큼 (상한 cleanGoldCap, 등급 배율) */
+    @Test
+    void cleanDaysAlsoGiveReputation() {
+        Career c = Career.start(1);
+        c.tier = 1;
+        c.rep = 200;
+        c.dayRepStart = 200;
+        c.cleanStreak = 2;
+        c.dayProcessed = c.target(b);
+        Career.DaySummary s = c.advanceDay(b, Stats.of(b, c));
+        int expect = (int) Math.round(b.cleanRep * 3 * b.tierRepMul[1]);
+        assertEquals(expect, s.cleanRep());
+        assertEquals(200 + expect, c.rep);
+        assertEquals(expect, s.repDelta(), "하루 평판 변화에 포함");
+        c.cleanStreak = 99;
+        c.dayProcessed = c.target(b);
+        assertEquals((int) Math.round(b.cleanRep * b.cleanGoldCap * b.tierRepMul[1]), c.advanceDay(b, Stats.of(b, c)).cleanRep());
+    }
+
+    @Test
+    void accidentDayGivesNoReputationBonus() {
+        Career c = Career.start(1);
+        c.rep = 50;
+        c.dayAccidents = 1;
+        c.dayProcessed = 15;
+        assertEquals(0, c.advanceDay(b, Stats.of(b, c)).cleanRep());
+        assertEquals(50, c.rep);
+    }
 }

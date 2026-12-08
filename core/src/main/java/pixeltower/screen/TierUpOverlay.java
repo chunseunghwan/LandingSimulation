@@ -13,15 +13,18 @@ import pixeltower.tower.Skills;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 승급 컷신 (요청서 v2 §5): 터미널이 커지고 활주로가 깔린다. 새로 열린 것 목록. 클릭하면 닫힌다 */
+/** 승급 컷신 (요청서 v2 §5): 터미널이 커지고 활주로가 깔린다. 새로 열린 것 목록 (길면 드래그·휠로 스크롤). 클릭하면 닫힌다 */
 final class TierUpOverlay implements TowerScreen.Overlay {
-    private static final String[] BADGES = {"tier_2_general", "tier_3_domestic", "tier_4_intl", "tier_5_hub", "tier_6_megahub"};
+    private static final String[] BADGES = {"tier_2_general", "tier_3_domestic", "tier_4_intl", "tier_5_hub", "tier_6_megahub", "tier_7_space"};
+    /** 목록 영역 (위 끝·아래 끝 y)과 줄 간격 */
+    static final float LIST_TOP = 74, LIST_BOTTOM = 22, ROW = 8;
     private final TowerScreen s;
     private final int tier;
     private final List<String> lines;
-    private float t;
+    private float t, scroll, pressY, scrollAtPress;
+    private boolean dragged;
 
-    static String badge(int tier) { return "icons/" + BADGES[Math.max(0, Math.min(4, tier))] + ".png"; }
+    static String badge(int tier) { return "icons/" + BADGES[Math.max(0, Math.min(BADGES.length - 1, tier))] + ".png"; }
 
     TierUpOverlay(TowerScreen s, int tier) {
         this.s = s;
@@ -43,10 +46,23 @@ final class TierUpOverlay implements TowerScreen.Overlay {
 
     private static String fmt(double v) { return v == Math.floor(v) ? Integer.toString((int) v) : Double.toString(v); }
 
+    /** 목록이 영역보다 길면 스크롤할 수 있는 거리 */
+    float maxScroll() { return Math.max(0, lines.size() * ROW - (LIST_TOP - LIST_BOTTOM)); }
+
     @Override
     public boolean update(float delta, Pointer p) {
         t += delta;
-        return t > 1.2f && (p.justPressed() || t > 6f);
+        if (p.scroll() != 0) scroll += p.scroll() * ROW;
+        if (p.justPressed()) { pressY = p.y(); scrollAtPress = scroll; dragged = false; }
+        if (p.down()) {
+            float dy = p.y() - pressY;                    // 위로 끌면 아래 줄이 올라온다
+            if (Math.abs(dy) > 3) dragged = true;
+            if (dragged) scroll = scrollAtPress + dy;
+        }
+        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        if (t <= 1.2f) return false;
+        if (p.justReleased() && !dragged) return true;
+        return maxScroll() == 0 && t > 6f;               // 다 보이면 잠시 뒤 저절로 닫힌다
     }
 
     @Override
@@ -66,11 +82,17 @@ final class TierUpOverlay implements TowerScreen.Overlay {
         float lay = Math.max(0, Math.min(1, (t - 0.6f) * 1.2f));
         s.rectPublic(batch, 60, 80, 200 * lay, 6, new Color(0.3f, 0.31f, 0.35f, 1));
         for (float x = 66; x < 60 + 200 * lay - 6; x += 12) s.rectPublic(batch, x, 82, 6, 2, Color.WHITE);
-        float ly = 74;
         for (int i = 0; i < lines.size(); i++) {
-            if (t < 1.0f + i * 0.25f) break;
+            if (t < 1.0f + Math.min(i, 6) * 0.25f) break;
+            float ly = LIST_TOP - i * ROW + scroll;
+            if (ly > LIST_TOP + 0.5f || ly - ROW < LIST_BOTTOM - 0.5f) continue;   // 영역 밖은 그리지 않는다
             s.smallPublic(batch, "+ " + lines.get(i), 0, ly, 320, Align.center, i < 2 ? TowerScreen.TEXT : TowerScreen.GOOD);
-            ly -= 8;
+        }
+        float max = maxScroll();
+        if (max > 0) {                                   // 스크롤 막대
+            float h = LIST_TOP - LIST_BOTTOM, thumb = Math.max(8, h * h / (h + max));
+            s.rectPublic(batch, 262, LIST_BOTTOM, 2, h, new Color(1, 1, 1, 0.15f));
+            s.rectPublic(batch, 262, LIST_TOP - thumb - (h - thumb) * scroll / max, 2, thumb, TowerScreen.GOLD);
         }
         if (t > 1.2f) s.smallPublic(batch, "클릭해서 계속", 0, 12, 320, Align.center, TowerScreen.DIM);
     }

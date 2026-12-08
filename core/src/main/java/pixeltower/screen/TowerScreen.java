@@ -867,7 +867,11 @@ public class TowerScreen extends BaseScreen {
             t.incidents().start(Incidents.Kind.FOG, 30);
             s.events();
         }
-        if (name.equals("tierup")) s.overlay = new TierUpOverlay(s, 1);
+        if (name.equals("tierup")) {                     // 새로 열린 것이 가장 많은 등급 (스크롤 확인용)
+            int best = 1;
+            for (int k = 1; k < s.b.tiers(); k++) if (TierUpOverlay.unlocks(s.b, k).size() > TierUpOverlay.unlocks(s.b, best).size()) best = k;
+            s.overlay = new TierUpOverlay(s, best);
+        }
         if (name.equals("demoted")) s.overlay = new DemotedOverlay(s, "일반 공항", 2);
         return s;
     }

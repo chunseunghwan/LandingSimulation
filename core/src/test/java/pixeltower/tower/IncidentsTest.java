@@ -149,4 +149,20 @@ class IncidentsTest {
         run(t, b.eventGapMax * 3);
         assertTrue(t.drainEvents().stream().anyMatch(e -> e.kind() == TowerEvent.Kind.EVENT_START));
     }
+
+    /** VIP를 시간 안에 처리하면 평판도 더 준다 (등급 배율 적용) */
+    @Test
+    void vipGivesExtraReputation() {
+        Career c = tier(2);
+        c.runways.add(false);
+        c.rep = 5000;
+        Tower t = new Tower(quietBalance(), c, 1);
+        t.incidents().start(Incidents.Kind.VIP, 1);
+        Plane v = t.spawnLanding(PlaneType.SMALL, 40);
+        t.incidents().onArrival(v);
+        int before = c.rep;
+        t.assign(v.id(), 0);
+        run(t, b.runwayTime + 0.2);
+        assertEquals(Math.round((b.repNormal + b.vipRep) * b.tierRepMul[2]), c.rep - before);
+    }
 }
