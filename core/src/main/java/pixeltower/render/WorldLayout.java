@@ -5,7 +5,8 @@ import pixeltower.tower.Plane;
 /**
  * 위에서 본 공항 배치 (월드 좌표, y는 위로). libGDX 비의존 → JUnit으로 검사.
  * 아래 = 계류장(터미널 + 이륙 대기 게이트), 가운데 = 가로 활주로 더미(R1이 아래, 많으면 두 열), 오른쪽 = 홀딩 공역.
- * 기본 화면은 fitView(): 활주로 수와 관계없이 공항 전체가 한눈에 보인다.
+ * 맵은 최대 활주로 수(capacity) 크기로 미리 잡고 바깥에 PAD만큼 여백을 둔다 → 최대로 축소해도 드래그된다.
+ * 처음 화면 fitView() = 지은 활주로 위주, 최대 축소 fullView() = 활주로 자리 전부.
  */
 public final class WorldLayout {
     public static final float VIEW_W = 320, VIEW_H = 180;
@@ -17,19 +18,31 @@ public final class WorldLayout {
     private static final float[] GATE_YS = {44, 27, 10};
     private static final int HOLD_COLS = 3, GATE_COLS = 7;
 
-    private final int runways, columns, perColumn;
-    private final float width, height, holdX;
+    /** 공항 바깥 여백 (잔디): 최대로 축소해도 위아래·좌우로 드래그할 거리 */
+    public static final float PAD = 90;
 
-    /** 활주로가 많으면 두 열로 펼친다: 공항 전체 화면이 더 크게(덜 축소해서) 보이는 쪽을 고른다 */
-    public WorldLayout(int runways) {
+    private final int runways, capacity, columns, perColumn, builtColumns, builtRows;
+    private final float width, height, holdX, holdTop;
+
+    public WorldLayout(int runways) { this(runways, runways); }
+
+    /**
+     * runways = 지금 있는 활주로, capacity = 최종 등급의 활주로 수 (맵 크기).
+     * 활주로가 많으면 두 열로 펼친다: 활주로 자리 전체가 더 크게(덜 축소해서) 보이는 쪽을 고른다.
+     */
+    public WorldLayout(int runways, int capacity) {
         this.runways = runways;
+        this.capacity = Math.max(1, Math.max(runways, capacity));
         int best = 1;
-        if (fitZoom(2, runways) < fitZoom(1, runways) - 1e-4f) best = 2;
+        if (fitZoom(2, this.capacity) < fitZoom(1, this.capacity) - 1e-4f) best = 2;
         this.columns = best;
-        this.perColumn = rows(best, runways);
+        this.perColumn = rows(best, this.capacity);
         this.width = widthFor(best);
         this.height = heightFor(perColumn);
-        this.holdX = width - HOLD_W;
+        this.builtColumns = Math.max(1, Math.min(columns, (runways + perColumn - 1) / perColumn));
+        this.builtRows = Math.max(1, Math.min(perColumn, runways));
+        this.holdX = widthFor(builtColumns) - HOLD_W;
+        this.holdTop = heightFor(builtRows) - 34;
     }
 
     private static int rows(int cols, int n)    { return Math.max(1, (n + cols - 1) / cols); }
@@ -40,7 +53,10 @@ public final class WorldLayout {
     }
 
     public int runways()   { return runways; }
+    public int capacity()  { return capacity; }
     public int columns()   { return columns; }
+    /** 활주로가 하나라도 있는 열 수 */
+    public int builtColumns() { return builtColumns; }
     public float width()   { return width; }
     public float height()  { return height; }
     /** 계류장(회색) 폭: 홀딩 공역 바로 앞까지 */
@@ -72,11 +88,11 @@ public final class WorldLayout {
 
     /** 홀딩 슬롯 중심 {x, y}: 오른쪽 공역을 위에서부터 3열로 채우고, 넘치면 같은 칸에 조금 비켜서 겹친다 */
     public float[] holding(int slot) {
-        int rows = Math.max(1, (int) ((height - 34 - 16) / HOLD_DY) + 1);
+        int rows = Math.max(1, (int) ((holdTop - 16) / HOLD_DY) + 1);
         int cap = rows * HOLD_COLS;
         int k = slot % cap, lap = slot / cap;
         float x = holdX + (k % HOLD_COLS) * HOLD_DX + lap * 6;
-        float y = height - 34 - (k / HOLD_COLS) * HOLD_DY - lap * 6;
+        float y = holdTop - (k / HOLD_COLS) * HOLD_DY - lap * 6;
         return new float[]{x, y};
     }
 
@@ -90,26 +106,32 @@ public final class WorldLayout {
     /** HUD 막대를 뺀 화면 영역 (아래 막대 16, 위 막대 14) */
     public static final float VIEW_BOTTOM = 16, VIEW_TOP = 166;
 
-    /** 공항 전체가 HUD 막대 사이에 한눈에 들어오는 {zoom, camX, camY}. 활주로가 늘수록 더 멀리서 본다 */
-    public float[] fitView() {
+    /** 처음 화면: 지은 활주로·계류장·홀딩이 HUD 막대 사이에 꽉 차는 {zoom, camX, camY} */
+    public float[] fitView() { return frame(widthFor(builtColumns), heightFor(builtRows)); }
+
+    /** 최대 축소: 활주로 자리(최종 등급) 전부가 한눈에 들어오는 {zoom, camX, camY} */
+    public float[] fullView() { return frame(width, height); }
+
+    private static float[] frame(float w, float h) {
         float availH = VIEW_TOP - VIEW_BOTTOM;
-        float zoom = Math.max(width / VIEW_W, height / availH);
-        float camX = (width - VIEW_W * zoom) / 2;
-        float camY = -zoom * (VIEW_BOTTOM + (availH - height / zoom) / 2);
+        float zoom = Math.max(w / VIEW_W, h / availH);
+        float camX = (w - VIEW_W * zoom) / 2;
+        float camY = -zoom * (VIEW_BOTTOM + (availH - h / zoom) / 2);
         return new float[]{zoom, camX, camY};
     }
 
-    /** 카메라 왼쪽 아래를 월드 안으로 */
+    /** 카메라 왼쪽 아래를 맵(공항 + 바깥 여백 PAD) 안으로 */
     public float[] clampCamera(float x, float y) { return clampCamera(x, y, 1); }
 
-    /** 확대·축소 zoom에서 보이는 크기 = VIEW × zoom. 공항보다 넓게 보면 가운데에 둔다 */
+    /** 확대·축소 zoom에서 보이는 크기 = VIEW × zoom. 맵보다 넓게 보면 가운데에 둔다 */
     public float[] clampCamera(float x, float y, float zoom) {
         return new float[]{clamp(x, width, VIEW_W * zoom), clamp(y, height, VIEW_H * zoom)};
     }
 
     private static float clamp(float v, float world, float view) {
-        if (view >= world) return (world - view) / 2;
-        return Math.max(0, Math.min(world - view, v));
+        float lo = -PAD, hi = world + PAD - view;
+        if (hi <= lo) return (world - view) / 2;
+        return Math.max(lo, Math.min(hi, v));
     }
 
     /** 비행기 그리기 자세: {x, y, 방향(도, 0 = 오른쪽), 고도 0..1 (그림자 거리)} */
@@ -118,7 +140,7 @@ public final class WorldLayout {
         float t = (float) p.progress();
         switch (p.state()) {
             case INBOUND -> {
-                float sx = width + 30, sy = slot[1] + 40;
+                float sx = holdX + HOLD_W + 30, sy = slot[1] + 40;
                 float x = sx + (slot[0] - sx) * t, y = sy + (slot[1] - sy) * t;
                 return new float[]{x, y, deg(slot[0] - sx, slot[1] - sy), 1};
             }

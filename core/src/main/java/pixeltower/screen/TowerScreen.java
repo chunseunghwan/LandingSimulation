@@ -19,8 +19,8 @@ import pixeltower.tower.*;
 import java.util.*;
 
 /**
- * 게임 모드 플레이 화면 (요청서 v2 §3). 기본은 공항 전체가 한눈에 보이는 화면(활주로가 늘면 자동으로 멀리서),
- * 휠로 확대하면 빈 곳 드래그·방향키로 움직인다. 비행기를 클릭하면 빈 활주로로 보낸다. 대기열 UI는 없다.
+ * 게임 모드 플레이 화면 (요청서 v2 §3). 맵은 최종 등급 크기 + 바깥 여백이라 어느 배율에서든 빈 곳 드래그·방향키로 움직인다.
+ * 처음 화면은 지은 활주로 위주, 최대 축소는 활주로 자리 전부. 비행기를 클릭하면 빈 활주로로 보낸다. 대기열 UI는 없다.
  * 상점·능력치·Day 완료·강등은 이 화면 위의 오버레이 (열면 일시정지).
  */
 public class TowerScreen extends BaseScreen {
@@ -77,13 +77,18 @@ public class TowerScreen extends BaseScreen {
 
     void newTower() {
         tower = new Tower(b, career, career.seed + career.day * 7919L);
-        layout = new WorldLayout(career.runways.size());
+        layout = newLayout();
+    }
+
+    /** 맵 크기는 최종 등급의 활주로 수로 고정, 지금 활주로 수만 바뀐다 */
+    WorldLayout newLayout() {
+        return new WorldLayout(career.runways.size(), b.tierRunways[b.tierRunways.length - 1]);
     }
 
     /** 공항 구조(활주로 수)가 바뀌면 배치를 다시 만든다 */
     void rebuildLayout() {
         tower.refresh();
-        layout = new WorldLayout(career.runways.size());
+        layout = newLayout();
         fitAll();
     }
 
@@ -97,8 +102,8 @@ public class TowerScreen extends BaseScreen {
         camY = v[2];
     }
 
-    /** 최대 축소 = 공항 전체 화면 */
-    float zoomMax() { return layout.fitView()[0]; }
+    /** 최대 축소 = 활주로 자리(최종 등급) 전부가 보이는 화면. 맵이 더 커서 이때도 드래그된다 */
+    float zoomMax() { return layout.fullView()[0]; }
 
     /** 화면 점(px, py)을 고정한 채로 확대·축소 */
     void zoomAt(float factor, float px, float py) {
@@ -116,7 +121,6 @@ public class TowerScreen extends BaseScreen {
 
     void clampCam() {
         zoom = Math.max(ZOOM_MIN, Math.min(zoomMax(), zoom));
-        if (zoom >= zoomMax() - 1e-4f) { fitAll(); return; }
         float[] c = layout.clampCamera(camX, camY, zoom);
         camX = c[0];
         camY = c[1];
@@ -415,13 +419,22 @@ public class TowerScreen extends BaseScreen {
         float apronW = layout.apronWidth();
         rect(batch, 0, 0, apronW, WorldLayout.APRON_H, night ? new Color(0.28f, 0.29f, 0.33f, 1) : new Color(0.55f, 0.56f, 0.6f, 1));
         rect(batch, 0, WorldLayout.APRON_H - 2, apronW, 2, new Color(0.9f, 0.8f, 0.3f, 0.6f));
-        for (int c = 0; c < layout.columns(); c++) {
+        for (int c = 0; c < layout.builtColumns(); c++) {
             float top = layout.runwayRect(layout.topOfColumn(c))[1] + WorldLayout.RUNWAY_H;
             rect(batch, layout.taxiX(c), WorldLayout.APRON_H, 7, top - WorldLayout.APRON_H, night ? new Color(0.24f, 0.25f, 0.29f, 1) : new Color(0.38f, 0.39f, 0.43f, 1));
         }
         drawTerminal(batch);
         Plane hov = hover >= 0 ? tower.plane(hover) : null;
         int preview = hov != null && hov.waiting() && hov.state() != Plane.State.INBOUND ? tower.bestRunway(hov) : -1;
+        // 아직 안 지은 활주로 자리: 흐린 테두리
+        for (int i = layout.runways(); i < layout.capacity(); i++) {
+            float[] r = layout.runwayRect(i);
+            Color slot = new Color(1, 1, 1, 0.12f);
+            rect(batch, r[0], r[1], r[2], 1, slot);
+            rect(batch, r[0], r[1] + r[3] - 1, r[2], 1, slot);
+            rect(batch, r[0], r[1], 1, r[3], slot);
+            rect(batch, r[0] + r[2] - 1, r[1], 1, r[3], slot);
+        }
         for (int i = 0; i < layout.runways(); i++) drawRunway(batch, i, i == preview);
         // 홀딩 원
         for (Plane pl : tower.planes())
@@ -838,7 +851,7 @@ public class TowerScreen extends BaseScreen {
         TowerScreen s = new TowerScreen(game, c, Balance.defaults());
         DemoDriver.warmUp(s, name);
         if (name.equals("play-big")) { s.zoom = s.zoomMax(); s.clampCam(); }
-        if (name.equals("play-zoom")) s.zoomAt(1 / 1.25f / 1.25f, 160, 90);
+        if (name.equals("play-zoom")) { for (int i = 0; i < 10; i++) s.zoomAt(1.25f, 160, 90); }
         s.frozen = true;
         if (name.equals("day-done")) { c.dayProcessed = Math.max(c.dayProcessed, 21); c.staff = 1; s.advanceDay(); }
         if (name.equals("shop") || name.equals("skills")) { c.gold = 640; c.sp = 5; c.rep = 100; s.overlay = new UpgradeOverlay(s, name.equals("shop") ? 0 : 1); }

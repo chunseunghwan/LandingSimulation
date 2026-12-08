@@ -76,9 +76,9 @@ class WorldLayoutTest {
     @Test
     void cameraClampsInsideWorld() {
         WorldLayout l = new WorldLayout(12);
-        float[] c = l.clampCamera(-50, 9999);
-        assertEquals(0, c[0]);
-        assertEquals(l.height() - 180, c[1]);
+        float[] c = l.clampCamera(-9999, 9999);
+        assertEquals(-WorldLayout.PAD, c[0]);
+        assertEquals(l.height() + WorldLayout.PAD - 180, c[1]);
     }
 
     /** 활주로가 몇 개든 공항 전체가 위·아래 HUD 막대(아래 16, 위 14) 사이에 한눈에 들어온다 */
@@ -95,5 +95,44 @@ class WorldLayoutTest {
             assertTrue(Math.abs((left + right) / 2 - 160) < 0.01f, "가운데");
             assertTrue(right - left > 319.9f || top - bottom > 149.9f, "남는 공간 없이 꽉 차게");
         }
+    }
+
+    /** 맵은 최대 활주로 수 크기로 미리 크게 잡는다: 활주로를 더 지어도 기존 활주로 자리는 그대로 */
+    @Test
+    void mapIsSizedForTheFinalAirport() {
+        WorldLayout small = new WorldLayout(2, 12), full = new WorldLayout(12, 12);
+        assertEquals(full.width(), small.width());
+        assertEquals(full.height(), small.height());
+        for (int i = 0; i < 2; i++) assertArrayEquals(full.runwayRect(i), small.runwayRect(i));
+        assertEquals(2, small.runways());
+        assertEquals(12, small.capacity());
+    }
+
+    /** 최대로 축소해도(활주로 12개 자리가 한눈에) 맵이 화면보다 커서 위아래·좌우로 드래그된다 */
+    @Test
+    void stillDragsAtMaximumZoomOut() {
+        WorldLayout l = new WorldLayout(2, 12);
+        float zoom = l.fullView()[0];
+        float[] lo = l.clampCamera(-1e6f, -1e6f, zoom), hi = l.clampCamera(1e6f, 1e6f, zoom);
+        assertTrue(hi[0] - lo[0] > 40, "좌우 " + (hi[0] - lo[0]));
+        assertTrue(hi[1] - lo[1] > 40, "위아래 " + (hi[1] - lo[1]));
+        // 최대 축소 화면에 활주로 12개 자리가 전부 들어간다
+        float[] v = l.fullView();
+        for (int i = 0; i < 12; i++) {
+            float[] r = l.runwayRect(i);
+            float sx0 = (r[0] - v[1]) / v[0], sx1 = (r[0] + r[2] - v[1]) / v[0], sy = (r[1] - v[2]) / v[0];
+            assertTrue(sx0 >= 0 && sx1 <= 320 && sy >= 16 && sy <= 166, "R" + (i + 1));
+        }
+    }
+
+    /** 처음 화면은 지은 활주로 위주, 홀딩 공역도 지은 활주로 옆 (텅 빈 맵 끝까지 멀리 가지 않는다) */
+    @Test
+    void holdingAndStartViewFollowBuiltRunways() {
+        WorldLayout l = new WorldLayout(2, 12);
+        assertTrue(l.fitView()[0] < l.fullView()[0], "처음엔 더 가까이");
+        float[] h = l.holding(0);
+        float right = l.runwayRect(1)[0] + l.runwayRect(1)[2];
+        assertTrue(h[0] > right && h[0] < right + 60, "홀딩은 R2 바로 오른쪽");
+        assertTrue(h[1] < 180, "홀딩은 아래쪽");
     }
 }
