@@ -16,15 +16,23 @@ class ShopTest {
     }
 
     @Test
-    void runwaysCappedByTierAndTakeoffOnlyIsCheaper() {
+    void runwaysCappedByTier() {
         Career c = rich();
-        assertEquals(Math.round(b.costRunway * b.takeoffRunwayDiscount), Shop.cost(b, c, Shop.Item.RUNWAY_TAKEOFF));
-        assertTrue(Shop.buy(b, c, Shop.Item.RUNWAY_MIXED));
+        assertTrue(Shop.buy(b, c, Shop.Item.RUNWAY));
         assertEquals(3, c.runways.size());
         assertFalse(c.runways.get(2));
-        assertFalse(Shop.canBuy(b, c, Shop.Item.RUNWAY_MIXED), "일반 공항 상한 3");
-        assertFalse(Shop.buy(b, c, Shop.Item.RUNWAY_TAKEOFF));
-        assertEquals(Shop.Block.MAX, Shop.block(b, c, Shop.Item.RUNWAY_MIXED));
+        assertFalse(Shop.canBuy(b, c, Shop.Item.RUNWAY), "일반 공항 상한 3");
+        assertFalse(Shop.buy(b, c, Shop.Item.RUNWAY_FAST));
+        assertEquals(Shop.Block.MAX, Shop.block(b, c, Shop.Item.RUNWAY));
+    }
+
+    @Test
+    void sortieHasNoCap() {
+        Career c = rich();
+        c.gold = Integer.MAX_VALUE / 2;
+        for (int i = 0; i < 15; i++) assertTrue(Shop.buy(b, c, Shop.Item.SORTIE), "레벨 " + i);
+        assertEquals(15, c.sortie);
+        assertNotEquals(Shop.Block.MAX, Shop.block(b, c, Shop.Item.SORTIE));
     }
 
     @Test

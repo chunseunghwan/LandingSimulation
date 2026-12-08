@@ -25,10 +25,14 @@
   "tierRepMul": [1, 3, 10, 30, 100],
   "tierGoldMul": [1, 2.5, 6, 15, 40],
 
-  "costEarly": 1.2, "costLate": 1.6, "costSoft": 4, "takeoffRunwayDiscount": 0.6,
-  "costRunway": 120, "costTerminal": 80, "costDutyFree": 150, "costStaff": 180, "costSortie": 70,
+  "costEarly": 1.2, "costLate": 1.6, "costSoft": 4,
+  "costRunway": 100, "costTerminal": 60, "costDutyFree": 120, "costStaff": 150, "costSortie": 50,
+  "fastRunwayTime": 0.6, "fastRunwayCost": 1.8, "sortieLate": 2.2,
   "skillEarly": 1.25, "skillLate": 1.7, "skillSoft": 2,
-  "maxTerminal": 10, "maxDutyFree": 5, "maxSortie": 6, "staffWage": 15,
+  "maxTerminal": 10, "maxDutyFree": 5, "staffWage": 15,
+  "cleanGold": 0.05, "cleanGoldCap": 10, "cleanSpCap": 5,
+  "foreignLossMul": [1, 1, 1.5, 1.75, 2],
+  "scrutinyTime": 30, "scrutinyGold": 0.7, "scrutinyInterval": 1.4,
 
   "massCooldown": [120, 100, 80, 60, 45],
   "massUses": [1, 2, 2, 3, 3],

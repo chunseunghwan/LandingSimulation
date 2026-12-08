@@ -17,6 +17,7 @@ class SaveStoreTest {
         Career c = Career.start(42);
         c.day = 7; c.tier = 2; c.gold = 12345; c.rep = 1500; c.sp = 4; c.bestTier = 3;
         c.runways.add(false); c.runways.add(true);
+        c.cleanStreak = 4; c.dayAccidents = 1; c.pressUsed = 1;
         c.terminal = 3; c.dutyFree = 1; c.staff = 2; c.sortie = 4;
         c.skills.put(11, 2); c.skills.put(28, 1);
         c.dayProcessed = 9; c.dayGoldStart = 12000; c.dayRepStart = 1400; c.insuranceUsed = 1; c.massUsed = 1; c.totalHandled = 321;
@@ -32,6 +33,7 @@ class SaveStoreTest {
         assertEquals(c.skills, l.skills);
         assertEquals(9, l.dayProcessed); assertEquals(12000, l.dayGoldStart); assertEquals(1400, l.dayRepStart);
         assertEquals(1, l.insuranceUsed); assertEquals(1, l.massUsed); assertEquals(321, l.totalHandled);
+        assertEquals(4, l.cleanStreak); assertEquals(1, l.dayAccidents); assertEquals(1, l.pressUsed);
     }
 
     @Test

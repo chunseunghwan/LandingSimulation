@@ -3,7 +3,7 @@ package pixeltower.tower;
 import java.util.List;
 
 /**
- * 능력치 30종 (요청서 v2 §6, 이름으로 대응). SP로 산다. 비용 = 구간별 계단식 곡선 (Balance.skill*, 반올림).
+ * 능력치 31종 (요청서 v2 §6 30종 + #31 언론 통제). SP로 산다. 비용 = 구간별 계단식 곡선 (Balance.skill*, 반올림).
  * unlockTier = 이 등급(0 = 일반 공항)부터 살 수 있다.
  */
 public final class Skills {
@@ -23,7 +23,7 @@ public final class Skills {
         }
     }
 
-    public static final int MASS = 11;
+    public static final int MASS = 11, PRESS = 31;
 
     private static Skill s(int id, Category c, String name, String desc, String key, double per, int cost,
                            int max, int tier, String icon) {
@@ -56,11 +56,12 @@ public final class Skills {
             s(23, Category.SAFETY, "긴급 유예", "긴급 선언 때 남은 시간 +3초", "grace", 3, 2, 3, 0, "shield"),
             s(24, Category.CONTROLLER, "긴급 경보 확장", "긴급 표시 시점 +3초", "warn", 3, 1, 3, 0, "radar"),
             s(25, Category.SAFETY, "안전 보험", "하루 1회 평판 감소를 막음", "insurance", 1, 2, 3, 0, "shield"),
-            s(26, Category.AUTOMATION, "복지", "직원 급여 −15%, 반응 −0.2초", "welfare", 0.15, 2, 3, 0, "coffee"),
+            s(26, Category.AUTOMATION, "복지", "급여 −15%, 직원 콤보 상한 +0.25", "welfare", 0.15, 2, 4, 0, "coffee"),
             s(27, Category.CONTROLLER, "레이더", "미니맵 표시", "radar", 1, 2, 1, 0, "radar"),
             s(28, Category.AUTOMATION, "자동 관제 알고리즘", "직원: FIFO → LRU → 연료 우선", "algo", 1, 2, 2, 0, "algo"),
             s(29, Category.AUTOMATION, "직원 교육", "직원 반응 −0.3초", "training", 0.3, 2, 3, 0, "assistant"),
-            s(30, Category.SAFETY, "자동 우회", "복행 연료 손실 −3초", "goAround", 3, 1, 2, 0, "shield"));
+            s(30, Category.SAFETY, "자동 우회", "복행 연료 손실 −3초", "goAround", 3, 1, 2, 0, "shield"),
+            s(31, Category.CONTROLLER, "언론 통제", "하루 1회 사고를 기록에서 지움", "press", 1, 2, 3, 0, "shield"));
 
     public static Skill byId(int id) { return ALL.get(id - 1); }
 

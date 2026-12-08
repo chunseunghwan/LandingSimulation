@@ -35,7 +35,7 @@ class ProgressionTest {
         while (bought) {
             bought = false;
             for (Shop.Item i : new Shop.Item[]{Shop.Item.PROMOTE, Shop.Item.STAFF, Shop.Item.SORTIE, Shop.Item.DUTY_FREE,
-                    Shop.Item.TERMINAL, Shop.Item.RUNWAY_MIXED})
+                    Shop.Item.TERMINAL, Shop.Item.RUNWAY})
                 if (Shop.buy(b, c, i)) { bought = true; count++; break; }
         }
         bought = true;
@@ -114,8 +114,8 @@ class ProgressionTest {
         System.out.println(info);
         assertTrue(r.dayReached()[1] > 0 && r.dayReached()[1] <= 10, "국내 공항: " + info);
         assertTrue(r.dayReached()[4] > 0, "메가 허브 도달: " + info);
-        assertTrue(r.hoursReached()[4] >= 1 && r.hoursReached()[4] <= 12, "메가 허브까지 시간 (최적 봇 1~12시간): " + info);
-        assertTrue(r.avgDayMinutes() >= 3 && r.avgDayMinutes() <= 6, "하루 3~6분: " + info);
+        assertTrue(r.hoursReached()[4] >= 0.4 && r.hoursReached()[4] <= 12, "메가 허브까지 시간 (최적 봇 0.4~12시간): " + info);
+        assertTrue(r.avgDayMinutes() >= 1 && r.avgDayMinutes() <= 6, "하루 1~6분 (소티량 상한 없음 → 소티량을 사면 짧아진다): " + info);
         assertTrue(r.buysAfterPromotion() >= 2 * r.buysOther(), "계단식: 승급 직후 몰아서 산다 " + info);
     }
 }

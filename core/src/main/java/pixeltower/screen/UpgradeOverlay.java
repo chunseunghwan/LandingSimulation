@@ -114,7 +114,7 @@ final class UpgradeOverlay implements TowerScreen.Overlay {
             batch.draw(s.game().art().tex(shopIcon(it)), r[0] + 3, r[1] + 3, 16, 16);
             String name = promote ? (c.maxTier(b) ? "최고 등급" : "승급: " + b.tierNames[c.tier + 1]) : it.nameKo();
             String lv = switch (it) {
-                case RUNWAY_MIXED, RUNWAY_TAKEOFF -> c.runways.size() + "/" + b.tierRunways[c.tier] + "개";
+                case RUNWAY, RUNWAY_FAST -> c.runways.size() + "/" + b.tierRunways[c.tier] + "개";
                 case STAFF -> c.staff + "/" + c.openRunways(b) + "명";
                 case PROMOTE -> "";
                 default -> "Lv " + Shop.level(c, it);
@@ -168,7 +168,7 @@ final class UpgradeOverlay implements TowerScreen.Overlay {
 
     private String shopIcon(Shop.Item it) {
         return switch (it) {
-            case RUNWAY_MIXED, RUNWAY_TAKEOFF -> "icons/upgrade_runway.png";
+            case RUNWAY, RUNWAY_FAST -> "icons/upgrade_runway.png";
             case TERMINAL -> "icons/upgrade_expand.png";
             case DUTY_FREE -> "top/dutyfree.png";
             case STAFF -> "top/staff.png";

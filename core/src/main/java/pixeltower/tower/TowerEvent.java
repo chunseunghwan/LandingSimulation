@@ -7,8 +7,12 @@ package pixeltower.tower;
 public record TowerEvent(Kind kind, int planeId, int runway, int gold, int rep, boolean manual,
                          boolean perfect, int combo, String text) {
     public enum Kind {
-        HANDLED, RESCUED, DIVERTED, CANCELLED, MISTAKE, CANNOT_LAND, EMERGENCY, INSURED,
-        DEMOTED, MASS_CLEARANCE, FIRE, DEBRIS, TRUCK, EVENT_START, VIP_LATE
+        HANDLED, RESCUED, DIVERTED, CANCELLED, MISTAKE, EMERGENCY, INSURED,
+        DEMOTED, MASS_CLEARANCE, FIRE, DEBRIS, TRUCK, EVENT_START, VIP_LATE,
+        /** 외신 보도 시작 (국제 공항부터 사고) */
+        SCRUTINY,
+        /** 언론 통제로 사고 기록을 지움 */
+        HUSHED
     }
 
     static TowerEvent of(Kind k, int planeId, int runway) {

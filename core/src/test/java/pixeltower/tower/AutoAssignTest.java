@@ -17,29 +17,17 @@ class AutoAssignTest {
     }
 
     @Test
-    void takeoffPrefersTakeoffOnlyRunway() {
-        Tower t = quiet(Career.start(1));                 // R1 겸용, R2 이륙 전용
+    void sendsToAFreeRunwayAndWaitsWhenAllBusy() {
+        Tower t = quiet(Career.start(1));                 // R1, R2
         Plane p = t.spawnTakeoff(PlaneType.SMALL);
         assertEquals(AssignResult.OK, t.autoAssign(p.id()));
-        assertEquals(1, p.runway());
-        Plane q = t.spawnTakeoff(PlaneType.SMALL);
-        assertEquals(AssignResult.OK, t.autoAssign(q.id()));
-        assertEquals(0, q.runway(), "이륙 전용이 차 있으면 겸용");
-    }
-
-    @Test
-    void landingUsesMixedRunwayAndEmergencyMayUseTakeoffOnly() {
-        Tower t = quiet(Career.start(1));
+        assertEquals(0, p.runway());
         Plane l = t.spawnLanding(PlaneType.SMALL, 40);
         assertEquals(AssignResult.OK, t.autoAssign(l.id()));
-        assertEquals(0, l.runway());
+        assertEquals(1, l.runway());
         Plane n = t.spawnLanding(PlaneType.SMALL, 40);
-        assertEquals(AssignResult.NO_RUNWAY, t.autoAssign(n.id()), "겸용이 차 있고 일반 착륙기");
+        assertEquals(AssignResult.NO_RUNWAY, t.autoAssign(n.id()));
         assertTrue(n.waiting());
-        Plane e = t.spawnLanding(PlaneType.SMALL, b.emergencyAt - 1);
-        run(t, 0.1);
-        assertEquals(AssignResult.OK, t.autoAssign(e.id()));
-        assertEquals(1, e.runway());
     }
 
     @Test
@@ -58,13 +46,13 @@ class AutoAssignTest {
     @Test
     void prefersUnstaffedThenLeastRecentlyUsed() {
         Career c = Career.start(1);
-        c.runways.add(false);                              // R1 겸용, R2 이륙 전용, R3 겸용
+        c.runways.add(false);                              // R1, R2, R3
         c.staff = 1;                                       // R1에 직원
         Tower t = quiet(c);
         Plane l = t.spawnLanding(PlaneType.SMALL, 40);
         t.reserve(l.id());
         assertEquals(AssignResult.OK, t.autoAssign(l.id()));
-        assertEquals(2, l.runway(), "직원 없는 R3");
+        assertEquals(1, l.runway(), "직원 없는 활주로 중 번호 순");
     }
 
     @Test

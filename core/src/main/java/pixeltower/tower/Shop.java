@@ -9,8 +9,8 @@ public final class Shop {
     private Shop() {}
 
     public enum Item {
-        RUNWAY_MIXED("겸용 활주로", "활주로 +1 (이착륙)"),
-        RUNWAY_TAKEOFF("이륙 전용 활주로", "활주로 +1 (이륙만, 싸다)"),
+        RUNWAY("활주로", "활주로 +1"),
+        RUNWAY_FAST("고속 활주로", "활주로 +1, 이착륙 40% 빠름"),
         TERMINAL("공항 시설 확대", "골드 +20%, 평판 획득 +10%"),
         DUTY_FREE("면세점", "평판 획득 +15%"),
         STAFF("직원 고용", "활주로 1개 자동 처리 (급여/일)"),
@@ -29,7 +29,7 @@ public final class Shop {
     /** 지금 레벨 (활주로는 처음 2개를 뺀 구매 수) */
     public static int level(Career c, Item i) {
         return switch (i) {
-            case RUNWAY_MIXED, RUNWAY_TAKEOFF -> c.runways.size() - 2;
+            case RUNWAY, RUNWAY_FAST -> c.runways.size() - 2;
             case TERMINAL -> c.terminal;
             case DUTY_FREE -> c.dutyFree;
             case STAFF -> c.staff;
@@ -41,24 +41,26 @@ public final class Shop {
     public static int cost(Balance b, Career c, Item i) {
         if (i == Item.PROMOTE) return c.maxTier(b) ? 0 : b.tierGold[c.tier + 1];
         int base = switch (i) {
-            case RUNWAY_MIXED -> b.costRunway;
-            case RUNWAY_TAKEOFF -> (int) Math.round(b.costRunway * b.takeoffRunwayDiscount);
+            case RUNWAY -> b.costRunway;
+            case RUNWAY_FAST -> (int) Math.round(b.costRunway * b.fastRunwayCost);
             case TERMINAL -> b.costTerminal;
             case DUTY_FREE -> b.costDutyFree;
             case STAFF -> b.costStaff;
             case SORTIE -> b.costSortie;
             default -> 0;
         };
+        if (i == Item.SORTIE)                          // 상한이 없으니 등급 배율을 곱해 벽을 유지
+            return (int) Math.round(Curve.cost(base, level(c, i), b.costEarly, b.sortieLate, b.costSoft) * b.tierGoldMul[c.tier]);
         return (int) Math.round(Curve.cost(base, level(c, i), b.costEarly, b.costLate, b.costSoft));
     }
 
     public static Block block(Balance b, Career c, Item i) {
         boolean max = switch (i) {
-            case RUNWAY_MIXED, RUNWAY_TAKEOFF -> c.runways.size() >= b.tierRunways[c.tier];
+            case RUNWAY, RUNWAY_FAST -> c.runways.size() >= b.tierRunways[c.tier];
             case TERMINAL -> c.terminal >= b.maxTerminal;
             case DUTY_FREE -> c.dutyFree >= b.maxDutyFree;
             case STAFF -> c.staff >= c.openRunways(b);
-            case SORTIE -> c.sortie >= b.maxSortie;
+            case SORTIE -> false;                         // 상한 없음 (비용 곡선이 벽)
             case PROMOTE -> c.maxTier(b);
         };
         if (max) return Block.MAX;
@@ -73,8 +75,8 @@ public final class Shop {
         if (!canBuy(b, c, i)) return false;
         c.gold -= cost(b, c, i);
         switch (i) {
-            case RUNWAY_MIXED -> c.runways.add(false);
-            case RUNWAY_TAKEOFF -> c.runways.add(true);
+            case RUNWAY -> c.runways.add(false);
+            case RUNWAY_FAST -> c.runways.add(true);
             case TERMINAL -> c.terminal++;
             case DUTY_FREE -> c.dutyFree++;
             case STAFF -> c.staff++;

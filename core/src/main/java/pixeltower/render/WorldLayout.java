@@ -61,8 +61,16 @@ public final class WorldLayout {
     }
 
     /** 카메라 왼쪽 아래를 월드 안으로 */
-    public float[] clampCamera(float x, float y) {
-        return new float[]{Math.max(0, Math.min(WIDTH - VIEW_W, x)), Math.max(0, Math.min(height - VIEW_H, y))};
+    public float[] clampCamera(float x, float y) { return clampCamera(x, y, 1); }
+
+    /** 확대·축소 zoom에서 보이는 크기 = VIEW × zoom. 공항보다 넓게 보면 가운데에 둔다 */
+    public float[] clampCamera(float x, float y, float zoom) {
+        return new float[]{clamp(x, WIDTH, VIEW_W * zoom), clamp(y, height, VIEW_H * zoom)};
+    }
+
+    private static float clamp(float v, float world, float view) {
+        if (view >= world) return (world - view) / 2;
+        return Math.max(0, Math.min(world - view, v));
     }
 
     /** 비행기 그리기 자세: {x, y, 방향(도, 0 = 오른쪽), 고도 0..1 (그림자 거리)} */

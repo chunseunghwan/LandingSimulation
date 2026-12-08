@@ -7,7 +7,8 @@ public final class Stats {
     public double goldMul, rescueMul, nightMul, comboCap, comboWindow, spMul, wageMul, dayEndBonus;
     public double largeShare, cargoShare, vipMul, vipBonus;
     public double debrisClear, fogPenalty, windChance, fireClose, truckTime, birdMul, mechMul;
-    public int insurance, massLevel, algorithm, radar;
+    public double staffComboCap = 1;
+    public int insurance, massLevel, algorithm, radar, press;
 
     public static Stats of(Balance b, Career c) {
         Stats s = new Stats();
@@ -66,7 +67,8 @@ public final class Stats {
                 case "grace" -> s.grace += v;
                 case "warn" -> s.emergencyAt += v;
                 case "insurance" -> s.insurance = lv;
-                case "welfare" -> { s.wageMul = Math.max(0, 1 - v); s.staffDelay -= 0.2 * lv; }
+                case "welfare" -> { s.wageMul = Math.max(0, 1 - v); s.staffComboCap = 1 + 0.25 * lv; }
+                case "press" -> s.press = lv;
                 case "radar" -> s.radar = lv;
                 case "algo" -> s.algorithm = lv;
                 case "training" -> s.staffDelay -= v;

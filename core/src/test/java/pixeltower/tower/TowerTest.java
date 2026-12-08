@@ -91,19 +91,6 @@ class TowerTest {
     }
 
     @Test
-    void landingCannotUseTakeoffOnlyRunwayUnlessEmergency() {
-        Tower t = quiet();
-        int takeoffOnly = 1;                                   // 시작: R1 겸용, R2 이륙 전용
-        assertTrue(t.runway(takeoffOnly).takeoffOnly());
-        Plane l = t.spawnLanding(PlaneType.SMALL, 40);
-        assertEquals(AssignResult.CANNOT_LAND, t.assign(l.id(), takeoffOnly));
-        Plane e = t.spawnLanding(PlaneType.SMALL, b.emergencyAt - 1);
-        run(t, 0.1);
-        assertTrue(e.emergency());
-        assertEquals(AssignResult.OK, t.assign(e.id(), takeoffOnly));
-    }
-
-    @Test
     void lowFuelBecomesEmergencyThenDiverts() {
         Tower t = quiet();
         Plane p = t.spawnLanding(PlaneType.SMALL, b.emergencyAt + 1);

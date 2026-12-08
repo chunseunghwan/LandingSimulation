@@ -26,7 +26,8 @@ import java.util.*;
 public class TowerScreen extends BaseScreen {
     static final Color TEXT = new Color(0.92f, 0.94f, 1f, 1f), DIM = new Color(0.6f, 0.64f, 0.75f, 1f),
             GOLD = new Color(1f, 0.84f, 0.3f, 1f), REP = new Color(0.55f, 0.85f, 1f, 1f),
-            BAD = new Color(1f, 0.45f, 0.4f, 1f), GOOD = new Color(0.5f, 1f, 0.55f, 1f);
+            BAD = new Color(1f, 0.45f, 0.4f, 1f), GOOD = new Color(0.5f, 1f, 0.55f, 1f),
+            FAST = new Color(0.35f, 0.95f, 1f, 0.9f);
     static final float PAN_SPEED = 140, DRAG_START = 3;
 
     final Balance b;
@@ -36,6 +37,9 @@ public class TowerScreen extends BaseScreen {
     private final OrthographicCamera worldCam = new OrthographicCamera();
     private final Map<String, TextureRegion> regions = new HashMap<>();
     float camX, camY, time;
+    /** 확대·축소: 1 = 기본, 클수록 넓게 본다 (휠, +/− 키) */
+    float zoom = 1;
+    static final float ZOOM_MIN = 0.5f;
     int hover = -1;
     private boolean pressing, dragging;
     private float pressX, pressY, pressCamX, pressCamY;
@@ -89,8 +93,26 @@ public class TowerScreen extends BaseScreen {
         clampCam();
     }
 
-    private void clampCam() {
-        float[] c = layout.clampCamera(camX, camY);
+    /** 공항 전체가 들어오는 최대 축소 */
+    float zoomMax() { return Math.max(1, Math.max(layout.width() / (float) WorldLayout.VIEW_W, layout.height() / (float) WorldLayout.VIEW_H)); }
+
+    /** 화면 점(px, py)을 고정한 채로 확대·축소 */
+    void zoomAt(float factor, float px, float py) {
+        float wx = toWorldX(px), wy = toWorldY(py);
+        zoom = Math.max(ZOOM_MIN, Math.min(zoomMax(), zoom * factor));
+        camX = wx - px * zoom;
+        camY = wy - py * zoom;
+        clampCam();
+    }
+
+    float toWorldX(float px) { return camX + px * zoom; }
+    float toWorldY(float py) { return camY + py * zoom; }
+    float toScreenX(float wx) { return (wx - camX) / zoom; }
+    float toScreenY(float wy) { return (wy - camY) / zoom; }
+
+    void clampCam() {
+        zoom = Math.max(ZOOM_MIN, Math.min(zoomMax(), zoom));
+        float[] c = layout.clampCamera(camX, camY, zoom);
         camX = c[0];
         camY = c[1];
     }
@@ -168,13 +190,16 @@ public class TowerScreen extends BaseScreen {
         if (Gdx.input.isKeyPressed(Input.Keys.RIGHT) || Gdx.input.isKeyPressed(Input.Keys.D)) dx += 1;
         if (Gdx.input.isKeyPressed(Input.Keys.DOWN) || Gdx.input.isKeyPressed(Input.Keys.S)) dy -= 1;
         if (Gdx.input.isKeyPressed(Input.Keys.UP) || Gdx.input.isKeyPressed(Input.Keys.W)) dy += 1;
-        camX += dx * PAN_SPEED * delta;
-        camY += dy * PAN_SPEED * delta - p.scroll() * 16;
+        camX += dx * PAN_SPEED * delta * zoom;
+        camY += dy * PAN_SPEED * delta * zoom;
         clampCam();
+        if (p.scroll() != 0) zoomAt((float) Math.pow(1.15, p.scroll()), p.x(), p.y());
+        if (p.keys().contains(Input.Keys.EQUALS) || p.keys().contains(Input.Keys.PLUS)) zoomAt(1 / 1.25f, 160, 90);
+        if (p.keys().contains(Input.Keys.MINUS)) zoomAt(1.25f, 160, 90);
 
         if (p.keys().contains(Input.Keys.ESCAPE)) escape();
 
-        float wx = p.x() + camX, wy = p.y() + camY;
+        float wx = toWorldX(p.x()), wy = toWorldY(p.y());
         Plane h = planeAt(wx, wy);
         hover = h == null ? -1 : h.id();
 
@@ -184,8 +209,8 @@ public class TowerScreen extends BaseScreen {
         }
         if (pressing && p.down()) {
             float mx = p.x() - pressX, my = p.y() - pressY;
-            if (!dragging && Math.hypot(mx, my) > DRAG_START && planeAt(pressX + pressCamX, pressY + pressCamY) == null) dragging = true;
-            if (dragging) { camX = pressCamX - mx; camY = pressCamY - my; clampCam(); }
+            if (!dragging && Math.hypot(mx, my) > DRAG_START && planeAt(pressCamX + pressX * zoom, pressCamY + pressY * zoom) == null) dragging = true;
+            if (dragging) { camX = pressCamX - mx * zoom; camY = pressCamY - my * zoom; clampCam(); }
         }
         if (p.justReleased() && pressing) {
             pressing = false;
@@ -273,6 +298,11 @@ public class TowerScreen extends BaseScreen {
                     game.sfx().play("alert");
                 }
                 case INSURED -> toast("안전 보험: 평판 감소를 막았다", GOOD);
+                case HUSHED -> toast("언론 통제: 사고가 기사로 나가지 않았다 (무사고 유지)", GOOD);
+                case SCRUTINY -> {
+                    banner("외신 보도! " + (int) b.scrutinyTime + "초간 소티량·골드 감소");
+                    game.sfx().play("alert");
+                }
                 case DEMOTED -> onDemoted(e.text());
                 case MASS_CLEARANCE -> onMass(e);
                 default -> onOtherEvent(e);
@@ -314,6 +344,8 @@ public class TowerScreen extends BaseScreen {
     }
 
     private String banner = "";
+
+    private void banner(String text) { banner = text; bannerTime = time; }
     private float bannerTime = -9;
 
     static String repText(int rep) { return rep == 0 ? "" : " 평판 " + rep; }
@@ -342,7 +374,9 @@ public class TowerScreen extends BaseScreen {
             if (shakeTime <= 0) shakeAmp = 0;
         }
         worldCam.setToOrtho(false, WorldLayout.VIEW_W, WorldLayout.VIEW_H);
-        worldCam.position.set(Math.round(camX) + WorldLayout.VIEW_W / 2 + sx, Math.round(camY) + WorldLayout.VIEW_H / 2 + sy, 0);
+        worldCam.zoom = zoom;
+        float px = zoom == 1 ? Math.round(camX) : camX, py = zoom == 1 ? Math.round(camY) : camY;
+        worldCam.position.set(px + WorldLayout.VIEW_W * zoom / 2 + sx, py + WorldLayout.VIEW_H * zoom / 2 + sy, 0);
         worldCam.update();
         batch.setProjectionMatrix(worldCam.combined);
         drawWorld(batch);
@@ -465,7 +499,15 @@ public class TowerScreen extends BaseScreen {
         batch.draw(end, r[0], r[1]);
         batch.draw(end, r[0] + r[2] - 8, r[1], 8, 12, 0, 0, 8, 12, true, false);
         if (rw == null) return;
-        if (rw.takeoffOnly()) rect(batch, r[0] + 8, r[1] + 1, r[2] - 16, 1, new Color(0.95f, 0.8f, 0.2f, 0.8f));
+        if (rw.fast()) {                                  // 고속 활주로: 청록 테두리와 화살표
+            rect(batch, r[0] + 8, r[1] + 1, r[2] - 16, 1, FAST);
+            rect(batch, r[0] + 8, r[1] + r[3] - 2, r[2] - 16, 1, FAST);
+            for (float ax = r[0] + 20; ax < r[0] + r[2] - 20; ax += 40) {
+                rect(batch, ax, r[1] + r[3] / 2 - 2, 2, 1, FAST);
+                rect(batch, ax + 2, r[1] + r[3] / 2 - 1, 2, 2, FAST);
+                rect(batch, ax, r[1] + r[3] / 2 + 1, 2, 1, FAST);
+            }
+        }
         if (rw.staffed()) batch.draw(game.art().tex("top/staff.png"), r[0] + r[2] + 2, r[1] + 2);
         if (rw.locked()) {
             rect(batch, r[0], r[1], r[2], r[3], new Color(0.05f, 0.05f, 0.08f, 0.7f));
@@ -545,20 +587,19 @@ public class TowerScreen extends BaseScreen {
         BitmapFont font = game.fonts().ui();
         for (int i = 0; i < layout.runways(); i++) {
             float[] r = layout.runwayRect(i);
-            float lx = -camX + 2, ly = r[1] + r[3] - camY;
+            float lx = Math.max(2, toScreenX(r[0]) - 34), ly = toScreenY(r[1] + r[3] / 2) + 3;   // 활주로 가운데 높이
             if (ly < 0 || ly > 190) continue;
             Runway rw = i < tower.runways().size() ? tower.runway(i) : null;
-            boolean locked = rw != null && rw.locked();
-            small(batch, font, "R" + (i + 1), lx, ly + 1, 0, Align.left, locked ? BAD : TEXT);
-            if (locked) small(batch, font, "폐쇄", lx, ly - 5, 0, Align.left, BAD);
-            else if (rw != null && rw.takeoffOnly()) small(batch, font, "이륙전용", lx, ly - 5, 0, Align.left, GOLD);
+            boolean locked = rw != null && rw.locked(), fast = rw != null && rw.fast();
+            String label = "R" + (i + 1) + (locked ? " 폐쇄" : fast ? " 고속" : "");
+            small(batch, font, label, lx, ly, 0, Align.left, locked ? BAD : fast ? FAST : TEXT);
         }
         for (Popup pu : popups) {
             float age = time - pu.born();
             if (age < 0) continue;
             float a = Math.max(0, 1 - age / 1.1f);
             Color c = new Color(pu.color().r, pu.color().g, pu.color().b, a);
-            float x = pu.x() - camX, y = pu.y() - camY + age * 14;
+            float x = toScreenX(pu.x()), y = toScreenY(pu.y()) + age * 14;
             if (pu.big()) {
                 font.setColor(c);
                 font.draw(batch, pu.text(), x - 30, y + 6, 60, Align.center, false);
@@ -592,6 +633,12 @@ public class TowerScreen extends BaseScreen {
             small(batch, font, txt, ex, 163, 0, Align.left, GOLD);
             ex += 44;
         }
+        if (tower.scrutiny() > 0) {
+            small(batch, font, "외신 보도 " + (int) Math.ceil(tower.scrutiny()) + "초", ex, 163, 0, Align.left, BAD);
+            ex += 56;
+        }
+        if (career.cleanStreak > 0)
+            small(batch, font, "무사고 " + career.cleanStreak + "일 골드 +" + Math.round((career.cleanGoldMul(b) - 1) * 100) + "%", ex, 163, 0, Align.left, GOOD);
         // 위 막대
         rect(batch, 0, 166, 320, 14, new Color(0.04f, 0.05f, 0.09f, 0.82f));
         int target = career.target(b);
@@ -614,6 +661,8 @@ public class TowerScreen extends BaseScreen {
             small(batch, font, "COMBO " + tower.combo() + "  ×" + String.format("%.1f", tower.comboMultiplier()), 200, 163, 116, Align.right, new Color(1f, 0.85f, 0.3f, a));
             rect(batch, 260, 154, 56 * (float) tower.comboLeft(), 2, GOLD);
         }
+        if (tower.staffCombo() >= 2 && tower.staffComboMultiplier() > 1)
+            small(batch, font, "직원 콤보 " + tower.staffCombo() + "  ×" + String.format("%.2f", tower.staffComboMultiplier()), 200, 151, 116, Align.right, REP);
         // 처음 안내
         if (career.day == 1 && career.dayProcessed < 3)
             small(batch, font, "비행기를 클릭하면 비어 있는 활주로로 바로 보낸다", 0, 30, 320, Align.center, GOOD);
@@ -621,7 +670,8 @@ public class TowerScreen extends BaseScreen {
         drawOffscreenArrows(batch);
         drawRadar(batch);
         // 알림
-        float ty = tower.incidents().active().isEmpty() ? 160 : 154;
+        boolean status = !tower.incidents().active().isEmpty() || tower.scrutiny() > 0 || career.cleanStreak > 0;
+        float ty = status ? 154 : 160;
         for (int i = toasts.size() - 1; i >= 0; i--) {
             Toast t = toasts.get(i);
             float age = time - t.born();
@@ -679,7 +729,7 @@ public class TowerScreen extends BaseScreen {
         Plane pl = tower.plane(hover);
         if (pl == null) return;
         float[] ps = pose(pl);
-        float x = Math.min(250, ps[0] - camX + 8), y = Math.max(40, ps[1] - camY + 14);
+        float x = Math.min(250, toScreenX(ps[0]) + 8), y = Math.max(40, toScreenY(ps[1]) + 14);
         String line2 = pl.isLanding()
                 ? "연료 " + Math.max(0, (int) Math.ceil(pl.fuel())) + "초" + (pl.fault() != null ? " · " + pl.fault().kind().nameKo() : "")
                   + (tower.incidents().isVip(pl.id()) ? " · VIP" : "")
@@ -694,7 +744,7 @@ public class TowerScreen extends BaseScreen {
         for (Plane pl : tower.planes()) {
             if (!pl.emergency() || !pl.waiting()) continue;
             float[] ps = pose(pl);
-            float x = ps[0] - camX, y = ps[1] - camY;
+            float x = toScreenX(ps[0]), y = toScreenY(ps[1]);
             if (x >= 0 && x <= 320 && y >= 18 && y <= 166) continue;
             float cx = Math.max(4, Math.min(312, x)), cy = Math.max(20, Math.min(158, y));
             if ((int) (time * 4) % 2 == 0) rect(batch, cx, cy, 5, 5, BAD);
@@ -716,8 +766,9 @@ public class TowerScreen extends BaseScreen {
             float[] ps = pose(pl);
             rect(batch, x + ps[0] * s, y + ps[1] * s, 1, 1, pl.emergency() ? BAD : Color.WHITE);
         }
-        rect(batch, x + camX * s, y + camY * s, 320 * s, 1, GOLD);
-        rect(batch, x + camX * s, y + (camY + 180) * s, 320 * s, 1, GOLD);
+        float fx = Math.max(x, x + camX * s), fw = Math.min(x + w, x + (camX + 320 * zoom) * s) - fx;
+        rect(batch, fx, Math.max(y, y + camY * s), fw, 1, GOLD);
+        rect(batch, fx, Math.min(y + h - 1, y + (camY + 180 * zoom) * s), fw, 1, GOLD);
     }
 
     @Override
@@ -763,8 +814,10 @@ public class TowerScreen extends BaseScreen {
             c.gold = 123456;
             c.day = 31;
         }
+        if (name.equals("play-big")) c.cleanStreak = 6;
         TowerScreen s = new TowerScreen(game, c, Balance.defaults());
         DemoDriver.warmUp(s, name);
+        if (name.equals("play-big")) { s.zoom = s.zoomMax(); s.clampCam(); }
         s.frozen = true;
         if (name.equals("day-done")) { c.dayProcessed = Math.max(c.dayProcessed, 21); c.staff = 1; s.advanceDay(); }
         if (name.equals("shop") || name.equals("skills")) { c.gold = 640; c.sp = 5; c.rep = 100; s.overlay = new UpgradeOverlay(s, name.equals("shop") ? 0 : 1); }

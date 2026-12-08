@@ -29,11 +29,12 @@ public final class SaveStore {
         put(p, "day", c.day); put(p, "tier", c.tier); put(p, "gold", c.gold); put(p, "rep", c.rep);
         put(p, "sp", c.sp); put(p, "bestTier", c.bestTier);
         StringBuilder rw = new StringBuilder();
-        for (boolean t : c.runways) rw.append(t ? 'T' : 'M');
+        for (boolean f : c.runways) rw.append(f ? 'F' : 'M');
         p.setProperty("runways", rw.toString());
         put(p, "terminal", c.terminal); put(p, "dutyFree", c.dutyFree); put(p, "staff", c.staff); put(p, "sortie", c.sortie);
         put(p, "dayProcessed", c.dayProcessed); put(p, "dayGoldStart", c.dayGoldStart); put(p, "dayRepStart", c.dayRepStart);
         put(p, "insuranceUsed", c.insuranceUsed); put(p, "massUsed", c.massUsed);
+        put(p, "cleanStreak", c.cleanStreak); put(p, "dayAccidents", c.dayAccidents); put(p, "pressUsed", c.pressUsed);
         p.setProperty("totalHandled", Long.toString(c.totalHandled));
         c.skills.forEach((id, lv) -> put(p, "skill." + id, lv));
         try {
@@ -55,12 +56,13 @@ public final class SaveStore {
             c.day = num(p, "day"); c.tier = num(p, "tier"); c.gold = num(p, "gold"); c.rep = num(p, "rep");
             c.sp = num(p, "sp"); c.bestTier = Math.max(c.tier, num(p, "bestTier"));
             for (char ch : p.getProperty("runways", "").toCharArray()) {
-                if (ch != 'T' && ch != 'M') return null;
-                c.runways.add(ch == 'T');
+                if (ch != 'F' && ch != 'T' && ch != 'M') return null;      // T = 예전 이륙 전용 → 고속
+                c.runways.add(ch != 'M');
             }
             c.terminal = num(p, "terminal"); c.dutyFree = num(p, "dutyFree"); c.staff = num(p, "staff"); c.sortie = num(p, "sortie");
             c.dayProcessed = num(p, "dayProcessed"); c.dayGoldStart = num(p, "dayGoldStart"); c.dayRepStart = num(p, "dayRepStart");
             c.insuranceUsed = num(p, "insuranceUsed"); c.massUsed = num(p, "massUsed");
+            c.cleanStreak = opt(p, "cleanStreak"); c.dayAccidents = opt(p, "dayAccidents"); c.pressUsed = opt(p, "pressUsed");
             c.totalHandled = Long.parseLong(p.getProperty("totalHandled", "0").trim());
             for (String k : p.stringPropertyNames())
                 if (k.startsWith("skill.")) {
@@ -80,6 +82,9 @@ public final class SaveStore {
     }
 
     private static void put(Properties p, String k, int v) { p.setProperty(k, Integer.toString(v)); }
+
+    /** 나중에 생긴 항목: 없으면 0 */
+    private static int opt(Properties p, String k) { return p.getProperty(k) == null ? 0 : num(p, k); }
 
     private static int num(Properties p, String k) {
         String v = p.getProperty(k);

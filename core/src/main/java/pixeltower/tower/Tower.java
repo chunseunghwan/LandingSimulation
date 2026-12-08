@@ -17,8 +17,8 @@ public final class Tower {
     private final List<Runway> runwaysView = Collections.unmodifiableList(runways);
     private final List<TowerEvent> events = new ArrayList<>();
     final Incidents incidents;
-    private double now, nextArrival, comboTimer, massCooldown;
-    private int nextId = 1, arrivals, failures, combo, bestCombo;
+    private double now, nextArrival, comboTimer, massCooldown, staffComboTimer, scrutiny;
+    private int nextId = 1, arrivals, failures, combo, bestCombo, staffCombo;
     /** 직원이 손대지 않을 비행기 (플레이어가 선택 중) */
     private int reservedByPlayer = -1;
 
@@ -49,6 +49,9 @@ public final class Tower {
         now += dt;
         comboTimer = Math.max(0, comboTimer - dt);
         if (comboTimer == 0) combo = 0;
+        staffComboTimer = Math.max(0, staffComboTimer - dt);
+        if (staffComboTimer == 0) staffCombo = 0;
+        scrutiny = Math.max(0, scrutiny - dt);
         massCooldown = Math.max(0, massCooldown - dt);
         nextArrival -= dt;
         while (nextArrival <= 0) {
@@ -63,8 +66,11 @@ public final class Tower {
 
     private double drawInterval() {
         double j = b.arrivalJitter;
-        return s.interval * (1 - j + 2 * j * rand.nextDouble()) / incidents.rateMul();
+        return currentInterval() * (1 - j + 2 * j * rand.nextDouble()) / incidents.rateMul();
     }
+
+    /** 지금 평균 도착 간격 (외신 보도 중이면 길어진다) */
+    public double currentInterval() { return s.interval * (scrutiny > 0 ? b.scrutinyInterval : 1); }
 
     private void arrive() {
         arrivals++;
@@ -160,7 +166,24 @@ public final class Tower {
         failures++;
         breakCombo();
         int rep = loseRep(repBase);
+        accident();
         events.add(new TowerEvent(kind, p.id, -1, 0, rep, false, false, 0, ""));
+    }
+
+    /** 사고 기록: 언론 통제가 남았으면 지우고, 아니면 무사고 연속이 끊기고 국제 공항부터는 외신 보도 */
+    private void accident() {
+        if (s.press > c.pressUsed) {
+            c.pressUsed++;
+            events.add(TowerEvent.text(TowerEvent.Kind.HUSHED, "언론 통제"));
+            return;
+        }
+        c.dayAccidents++;
+        c.cleanStreak = 0;
+        if (b.foreignLossMul[c.tier] > 1) {
+            boolean fresh = scrutiny <= 0;
+            scrutiny = b.scrutinyTime;
+            if (fresh) events.add(TowerEvent.text(TowerEvent.Kind.SCRUTINY, "외신 보도"));
+        }
     }
 
     // ---------------------------------------------------------------- 평판
@@ -171,7 +194,7 @@ public final class Tower {
             events.add(TowerEvent.text(TowerEvent.Kind.INSURED, "안전 보험"));
             return 0;
         }
-        return applyRep(-(int) Math.round(base * b.tierRepMul[c.tier]));
+        return applyRep(-(int) Math.round(base * b.tierRepMul[c.tier] * b.foreignLossMul[c.tier]));
     }
 
     private int gainRep(int base) {
@@ -191,11 +214,9 @@ public final class Tower {
 
     // ---------------------------------------------------------------- 배정
 
-    /** 이 활주로를 이 비행기에 쓸 수 있는지 (빈지는 따로): 폐쇄·착륙 불가가 아니면 true */
+    /** 이 활주로를 이 비행기에 쓸 수 있는지 (빈지는 따로): 폐쇄가 아니면 true */
     public boolean usable(Plane p, int runway) {
-        if (runway < 0 || runway >= runways.size()) return false;
-        Runway r = runways.get(runway);
-        return !r.closed() && !(p.landing && r.takeoffOnly && !p.emergency);
+        return runway >= 0 && runway < runways.size() && !runways.get(runway).closed();
     }
 
     public boolean runwayFree(int runway) { return runways.get(runway).occupant == null; }
@@ -206,15 +227,12 @@ public final class Tower {
         if (p == null || !p.waiting()) return AssignResult.NOT_WAITING;
         if (runway < 0 || runway >= runways.size() || runways.get(runway).closed()) return AssignResult.CLOSED;
         Runway r = runways.get(runway);
-        if (p.landing && r.takeoffOnly && !p.emergency) {
-            events.add(TowerEvent.of(TowerEvent.Kind.CANNOT_LAND, p.id, runway));
-            return AssignResult.CANNOT_LAND;
-        }
         if (r.occupant != null) {
             breakCombo();
             if (p.landing) p.fuel -= s.goAroundLoss;
             int rep = loseRep(b.repMistake);
             events.add(new TowerEvent(TowerEvent.Kind.MISTAKE, p.id, runway, 0, rep, true, false, 0, ""));
+            accident();
             if (p.landing && p.fuel <= 0) fail(p, Plane.State.DIVERTED, 0, TowerEvent.Kind.DIVERTED);
             return AssignResult.MISTAKE;
         }
@@ -224,8 +242,7 @@ public final class Tower {
 
     /**
      * 클릭 한 번 배정: 이 비행기가 쓸 수 있는 빈 활주로 중 가장 알맞은 곳으로 보낸다.
-     * 이륙기는 이륙 전용 먼저(겸용은 착륙기 몫으로 남김), 긴급 착륙기는 겸용 먼저.
-     * 같으면 직원 없는 활주로, 그다음 가장 오래 쉰 활주로. 없으면 NO_RUNWAY (벌점 없음).
+     * 고속 활주로 먼저, 같으면 직원 없는 활주로, 그다음 가장 오래 쉰 활주로. 없으면 NO_RUNWAY (벌점 없음).
      */
     public AssignResult autoAssign(int planeId) {
         Plane p = plane(planeId);
@@ -246,7 +263,7 @@ public final class Tower {
     }
 
     private boolean better(Plane p, Runway a, Runway x) {
-        if (a.takeoffOnly != x.takeoffOnly) return p.landing ? !a.takeoffOnly : a.takeoffOnly;
+        if (a.fast != x.fast) return a.fast;
         if (a.staffed != x.staffed) return !a.staffed;
         if (a.lastUsed != x.lastUsed) return a.lastUsed < x.lastUsed;
         return a.index < x.index;
@@ -259,7 +276,7 @@ public final class Tower {
         p.startedAt = now;
         p.runway = r.index;
         p.stateTime = 0;
-        p.stateLength = s.runwayTime + incidents.runwayPenalty();
+        p.stateLength = (s.runwayTime + incidents.runwayPenalty()) * (r.fast ? b.fastRunwayTime : 1);
         r.occupant = p;
         r.staffWait = 0;
     }
@@ -280,6 +297,10 @@ public final class Tower {
             bestCombo = Math.max(bestCombo, combo);
             comboTimer = s.comboWindow;
             mul = Math.min(s.comboCap, 1 + b.comboStep * (combo - 1));
+        } else {                                       // 직원 콤보 (따로, 상한은 복지)
+            staffCombo = staffComboTimer > 0 ? staffCombo + 1 : 1;
+            staffComboTimer = s.comboWindow;
+            mul = staffComboMultiplier();
         }
         double tierGold = b.tierGoldMul[c.tier];
         double g = p.type.gold(b) * tierGold * s.goldMul * mul;
@@ -288,6 +309,8 @@ public final class Tower {
         boolean rescue = p.emergency;
         if (rescue) g += b.rescueGold * s.rescueMul * tierGold;
         g += incidents.bonus(p);
+        g *= c.cleanGoldMul(b);
+        if (scrutiny > 0) g *= b.scrutinyGold;
         int gold = (int) Math.round(g);
         c.gold += gold;
         c.dayProcessed++;
@@ -297,7 +320,7 @@ public final class Tower {
                 manual, perfect, manual ? combo : 0, p.fault != null ? p.fault.kind.nameKo() : ""));
     }
 
-    private void breakCombo() { combo = 0; comboTimer = 0; }
+    private void breakCombo() { combo = 0; comboTimer = 0; staffCombo = 0; staffComboTimer = 0; }
 
     // ---------------------------------------------------------------- 직원
 
@@ -322,7 +345,6 @@ public final class Tower {
         for (Plane p : planes) {
             if (p.id == reservedByPlayer) continue;
             if (p.state != Plane.State.HOLDING && p.state != Plane.State.PARKED) continue;
-            if (p.landing && r.takeoffOnly && !p.emergency) continue;
             if (best == null || staffBefore(p, best)) best = p;
         }
         return best;
@@ -416,4 +438,10 @@ public final class Tower {
     /** 콤보 남은 시간 0..1 */
     public double comboLeft()        { return combo == 0 ? 0 : comboTimer / s.comboWindow; }
     public double comboMultiplier()  { return combo == 0 ? 1 : Math.min(s.comboCap, 1 + b.comboStep * (combo - 1)); }
+    public int staffCombo()          { return staffCombo; }
+    public double staffComboMultiplier() {
+        return staffCombo == 0 ? 1 : Math.min(s.staffComboCap, 1 + b.comboStep * (staffCombo - 1));
+    }
+    /** 외신 보도 남은 시간 (0이면 없음) */
+    public double scrutiny()         { return scrutiny; }
 }

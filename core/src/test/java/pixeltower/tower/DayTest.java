@@ -29,13 +29,13 @@ class DayTest {
     @Test
     void advancingPaysSpAndResetsTheDay() {
         Career c = Career.start(1);
-        c.dayProcessed = 26;                    // 목표 15 + 추가 11 → SP 3 + 2
+        c.dayProcessed = 26;                    // 목표 15 + 추가 11 → SP 3 + 2, 무사고 +1
         c.gold = 300;
         c.insuranceUsed = 1;
         c.massUsed = 2;
         Career.DaySummary s = c.advanceDay(b, Stats.of(b, c));
-        assertEquals(5, s.sp());
-        assertEquals(5, c.sp);
+        assertEquals(6, s.sp());
+        assertEquals(6, c.sp);
         assertEquals(26, s.processed());
         assertEquals(2, c.day);
         assertEquals(0, c.dayProcessed);
@@ -56,7 +56,7 @@ class DayTest {
         assertEquals(30, s.wage());
         assertEquals(60, s.bonus());
         assertEquals(500 + 60 - 30, c.gold);
-        assertEquals(6, s.sp());
+        assertEquals(7, s.sp(), "3 × 2 + 무사고 1");
     }
 
     @Test

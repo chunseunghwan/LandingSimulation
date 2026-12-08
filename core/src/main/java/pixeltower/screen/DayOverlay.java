@@ -30,7 +30,7 @@ final class DayOverlay implements TowerScreen.Overlay {
     public void draw(SpriteBatch batch) {
         float in = Math.min(1, t * 4);
         s.rectPublic(batch, 0, 0, 320, 180, new Color(0.02f, 0.03f, 0.08f, 0.75f * in));
-        float w = 180, h = 104, x = (320 - w) / 2, y = 40;
+        float w = 180, h = 114, x = (320 - w) / 2, y = 34;
         s.rectPublic(batch, x, y, w, h, new Color(0.08f, 0.1f, 0.18f, 0.95f * in));
         s.rectPublic(batch, x, y + h - 2, w, 2, TowerScreen.GOLD);
         BitmapFont font = s.font();
@@ -43,12 +43,13 @@ final class DayOverlay implements TowerScreen.Overlay {
                 {"평판 변화", sign(sum.repDelta())},
                 {"하루 마감 보너스", sum.bonus() > 0 ? "+" + sum.bonus() : "-"},
                 {"직원 급여", sum.wage() > 0 ? "−" + sum.wage() : "-"},
+                {"무사고", sum.cleanSp() > 0 ? sum.cleanStreak() + "일 연속 · SP +" + sum.cleanSp() : "사고 있음 (연속 끊김)"},
                 {"SP", "+" + sum.sp()},
         };
         float ry = y + h - 30;
         for (int i = 0; i < rows.length; i++) {
             if (t < 0.25f + i * 0.18f) break;                 // 한 줄씩 나타난다
-            Color c = i == 5 ? TowerScreen.GOOD : i == 1 ? TowerScreen.GOLD : i == 2 ? TowerScreen.REP : TowerScreen.TEXT;
+            Color c = i == 6 ? TowerScreen.GOOD : i == 5 ? (sum.cleanSp() > 0 ? TowerScreen.GOOD : TowerScreen.BAD) : i == 1 ? TowerScreen.GOLD : i == 2 ? TowerScreen.REP : TowerScreen.TEXT;
             s.smallPublic(batch, rows[i][0], x + 16, ry, 0, Align.left, TowerScreen.DIM);
             s.smallPublic(batch, rows[i][1], x + w - 16 - 80, ry, 80, Align.right, c);
             ry -= 10;

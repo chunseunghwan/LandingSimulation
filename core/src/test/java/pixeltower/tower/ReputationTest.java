@@ -45,7 +45,7 @@ class ReputationTest {
         int before = c.rep;
         run(t, b.takeoffMaxWait + 0.5);
         assertEquals(Plane.State.CANCELLED, p.state());
-        assertEquals(-b.repCancel * 10, c.rep - before);
+        assertEquals(-Math.round(b.repCancel * 10 * b.foreignLossMul[2]), c.rep - before, "국제 공항: 외신 배율");
     }
 
     @Test

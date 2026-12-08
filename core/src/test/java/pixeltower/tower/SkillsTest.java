@@ -19,10 +19,10 @@ class SkillsTest {
     }
 
     @Test
-    void thirtySkillsNumberedInOrderWithoutSlowMotion() {
-        assertEquals(30, Skills.ALL.size());
+    void skillsNumberedInOrderWithoutSlowMotion() {
+        assertEquals(31, Skills.ALL.size());
         Set<String> keys = new HashSet<>();
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < Skills.ALL.size(); i++) {
             Skills.Skill k = Skills.ALL.get(i);
             assertEquals(i + 1, k.id());
             assertTrue(keys.add(k.key()), "중복 " + k.key());
@@ -33,6 +33,7 @@ class SkillsTest {
         assertEquals("하루 마감 보너스", Skills.byId(8).nameKo());
         assertEquals("안전 보험", Skills.byId(25).nameKo());
         assertEquals("긴급 경보 확장", Skills.byId(24).nameKo());
+        assertEquals("언론 통제", Skills.byId(Skills.PRESS).nameKo());
     }
 
     @Test

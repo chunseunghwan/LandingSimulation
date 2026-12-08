@@ -3,7 +3,8 @@ package pixeltower.tower;
 /** 활주로 하나: 점유 중인 비행기, 폐쇄(강등·화재·잔해·측풍), 직원 대기 */
 public final class Runway {
     final int index;
-    final boolean takeoffOnly;
+    /** 고속 활주로: 점유 시간이 짧다 */
+    final boolean fast;
     /** 등급 상한을 넘어 일시 폐쇄 (강등) */
     boolean locked;
     Plane occupant;
@@ -14,13 +15,13 @@ public final class Runway {
     double staffWait, lastUsed = -1e9;
     boolean staffed;
 
-    Runway(int index, boolean takeoffOnly) {
+    Runway(int index, boolean fast) {
         this.index = index;
-        this.takeoffOnly = takeoffOnly;
+        this.fast = fast;
     }
 
     public int index()            { return index; }
-    public boolean takeoffOnly()  { return takeoffOnly; }
+    public boolean fast()         { return fast; }
     public boolean locked()       { return locked; }
     public Plane occupant()       { return occupant; }
     public boolean busy()         { return occupant != null; }

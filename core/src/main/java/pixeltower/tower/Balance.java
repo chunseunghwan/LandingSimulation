@@ -33,13 +33,23 @@ public final class Balance {
     public double[] tierRepMul = {1, 3, 10, 30, 100};
     public double[] tierGoldMul = {1, 2.5, 6, 15, 40};
     // 상점 비용 = 기본값 × costEarly^min(N, costSoft) × costLate^max(0, N − costSoft)  (구간별 계단식, 등급과 무관)
-    public double costEarly = 1.2, costLate = 1.6, takeoffRunwayDiscount = 0.6;
+    public double costEarly = 1.2, costLate = 1.6;
     public int costSoft = 4;
-    public int costRunway = 120, costTerminal = 80, costDutyFree = 150, costStaff = 180, costSortie = 70;
+    public int costRunway = 100, costTerminal = 60, costDutyFree = 120, costStaff = 150, costSortie = 50;
+    // 고속 활주로: 점유 시간 ×fastRunwayTime, 가격 ×fastRunwayCost
+    public double fastRunwayTime = 0.6, fastRunwayCost = 1.8;
+    // 소티량은 상한이 없는 대신 costSoft 레벨 뒤로 sortieLate배씩, 등급 골드 배율도 곱한다
+    public double sortieLate = 2.2;
     // 능력치 SP 비용 = 기본값 × skillEarly^min(N, skillSoft) × skillLate^max(0, N − skillSoft)
     public double skillEarly = 1.25, skillLate = 1.7;
     public int skillSoft = 2;
-    public int maxTerminal = 10, maxDutyFree = 5, maxSortie = 6, staffWage = 15;
+    public int maxTerminal = 10, maxDutyFree = 5, staffWage = 15;
+    // 무사고 연속: 골드 +cleanGold × min(연속일, cleanGoldCap), 다음 날로 넘어갈 때 SP +min(연속일, cleanSpCap)
+    public double cleanGold = 0.05;
+    public int cleanGoldCap = 10, cleanSpCap = 5;
+    // 외신 보도 (국제 공항부터): 평판 손실 ×foreignLossMul[등급], scrutinyTime초 동안 골드 ×scrutinyGold, 도착 간격 ×scrutinyInterval
+    public double[] foreignLossMul = {1, 1, 1.5, 1.75, 2};
+    public double scrutinyTime = 30, scrutinyGold = 0.7, scrutinyInterval = 1.4;
     // 일괄 관제 (레벨 1..5)
     public int[] massCooldown = {120, 100, 80, 60, 45};
     public int[] massUses = {1, 2, 2, 3, 3};
