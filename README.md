@@ -11,6 +11,7 @@
 | jar | `java -jar PixelTower.jar` | Java 17 이상 |
 | 소스에서 | `gradlew lwjgl3:run` (Windows: `gradlew.bat lwjgl3:run`) | 인터넷 (첫 빌드 때 Gradle·라이브러리·JDK 17 자동 다운로드) |
 
+PixelTower-windows.zip위치 LandingSimulation\lwjgl3\build\distributions
 IntelliJ에서는 폴더를 **Gradle 프로젝트로 열고** `lwjgl3/src/main/java/pixeltower/lwjgl3/Lwjgl3Launcher.java`를 실행합니다.
 
 ## 게임 하기
