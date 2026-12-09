@@ -28,3 +28,12 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+### Gradle ###
+.gradle/
+build/
+
+### Superpowers 작업 공간 ###
+.superpowers/
+
+### Python ###
+__pycache__/

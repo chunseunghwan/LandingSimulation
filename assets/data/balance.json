@@ -1,0 +1,44 @@
+{
+  "_comment": "Pixel Tower 게임 모드 밸런스. 시간 단위는 초, 등급 배열은 [일반, 국내, 국제, 주요 거점, 메가 허브]. 빠진 키는 코드 기본값.",
+
+  "arrivalInterval": 10, "arrivalJitter": 0.35, "takeoffShare": 0.5, "sortieMul": 0.8,
+  "inboundTime": 6, "runwayTime": 4, "fuelTime": 45, "fuelJitter": 0.15,
+  "emergencyAt": 15, "takeoffMaxWait": 60, "lowFuelChance": 0.06, "lowFuelTime": 20,
+  "goAroundFuelLoss": 8, "staffDelay": 1.5,
+  "mediumShare": 0.35, "largeShare": 0.15, "cargoFuelMul": 1.5,
+
+  "goldSmall": 10, "goldMedium": 14, "goldLarge": 22, "goldCargo": 8, "rescueGold": 15,
+  "terminalGold": 0.2, "terminalRep": 0.1, "dutyFreeRep": 0.15,
+
+  "comboWindow": 8, "comboStep": 0.1, "comboCap": 2.0, "perfectTime": 3, "perfectBonus": 5,
+
+  "repNormal": 1, "repRescue": 5, "repDivert": 10, "repCancel": 3, "repMistake": 15,
+  "demoteRepShare": 0.5,
+
+  "dayTarget": 15, "dayTargetStep": 5, "spBase": 3, "spPerExtra": 5,
+  "dayOverlaySeconds": 2.5, "nightFromTier": 3,
+
+  "tierNames": ["일반 공항", "국내 공항", "국제 공항", "허브 공항", "메가 허브", "스페이스 공항"],
+  "tierRep": [0, 100, 1000, 10000, 100000, 1000000],
+  "tierGold": [0, 500, 5000, 200000, 3000000, 40000000],
+  "tierRunways": [3, 5, 7, 9, 12, 15],
+  "tierRepMul": [1, 3, 10, 30, 100, 300],
+  "tierGoldMul": [1, 2.5, 6, 15, 40, 100],
+
+  "costEarly": 1.2, "costLate": 1.8, "costSoft": 4,
+  "costRunway": 100, "costTerminal": 60, "costDutyFree": 120, "costStaff": 150, "costSortie": 50,
+  "fastRunwayTime": 0.6, "fastRunwayCost": 1.8, "sortieLate": 2.2,
+  "skillEarly": 1.25, "skillLate": 1.7, "skillSoft": 2,
+  "maxTerminal": 10, "maxDutyFree": 5, "staffWage": 15,
+  "cleanGold": 0.05, "cleanGoldCap": 10, "cleanSpCap": 5, "cleanRep": 3,
+  "foreignLossMul": [1, 1, 1.5, 1.75, 2, 2.5],
+  "scrutinyTime": 30, "scrutinyGold": 0.7, "scrutinyInterval": 1.4,
+
+  "massCooldown": [120, 100, 80, 60, 45],
+  "massUses": [1, 2, 2, 3, 3],
+
+  "faultChance": 0.12, "fireClose": 12, "truckTime": 3, "debrisAutoClear": 15,
+  "medicalBonusPerSecond": 2, "vipWindow": 15, "vipBonus": 60, "vipRep": 10,
+  "eventGapMin": 50, "eventGapMax": 110,
+  "rushLength": 40, "rushMul": 1.6, "fogLength": 45, "fogPenalty": 1.5, "windLength": 20, "windChance": 0.9
+}
