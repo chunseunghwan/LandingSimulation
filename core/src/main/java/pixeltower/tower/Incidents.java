@@ -13,7 +13,7 @@ import java.util.Random;
  */
 public final class Incidents {
     public enum Kind {
-        RUSH("러시아워", 1, 3), FOG("안개", 1, 2), CROSSWIND("측풍", 1, 2), VIP("VIP기", 2, 1.5);
+        RUSH("러시아워 : 비행기량 증가", 1, 3), FOG("안개 : 비행기 이동속도 감소", 1, 2), CROSSWIND("측풍", 1, 2), VIP("VIP기 : 기회입니다",2, 1.5);
         private final String nameKo;
         private final int unlockTier;
         private final double weight;

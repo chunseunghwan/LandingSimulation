@@ -94,3 +94,4 @@
 | `ui/text_perfect.png` | 98×18 |
 | `ui/text_tierup.png` | 146×26 |
 | `ui/window_frame.png` | 320×108 |
+| `ui/cluae main `|320x108|
