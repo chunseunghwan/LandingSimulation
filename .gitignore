@@ -37,3 +37,10 @@ build/
 
 ### Python ###
 __pycache__/
+
+### 로컬 전용 문서 (저장소 제외) ###
+*.pdf
+LandingSimulation_LRU_task.md
+PixelTower_changes_v2.md
+Claude outputs/*.md
+docs/superpowers/
