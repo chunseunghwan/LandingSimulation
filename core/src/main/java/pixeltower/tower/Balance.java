@@ -22,7 +22,12 @@ public final class Balance {
     public int repNormal = 1, repRescue = 5, repDivert = 10, repCancel = 3, repMistake = 15;
     public double demoteRepShare = 0.5;
     // 날짜
-    public int dayTarget = 15, dayTargetStep = 5, spBase = 3, spPerExtra = 5;
+    public int dayTarget = 15, dayTargetStep = 5;
+    // 하루 SP (무사고 보너스 제외, 포화함수):
+    //   상한(day) = spDayMin + (spDayMax − spDayMin) × (1 − e^(−(day−1)/spDayTau))       → 1일 3, 10일 약 12, 끝없이 가도 15
+    //   성과     = spFloor + (1 − spFloor) × (1 − e^(−(추가 처리 / 목표) / spExtraSoft))  → 목표만 채우면 0.6, 목표의 2배면 약 0.95
+    //   SP       = 상한 × 성과 × 성과 평가 배율 + 무사고 보너스
+    public double spDayMin = 3, spDayMax = 15, spDayTau = 6, spFloor = 0.6, spExtraSoft = 0.5;
     public double dayOverlaySeconds = 2.5;
     public int nightFromTier = 3;
     // 등급

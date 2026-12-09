@@ -15,7 +15,8 @@
   "repNormal": 1, "repRescue": 5, "repDivert": 10, "repCancel": 3, "repMistake": 15,
   "demoteRepShare": 0.5,
 
-  "dayTarget": 15, "dayTargetStep": 5, "spBase": 3, "spPerExtra": 5,
+  "dayTarget": 15, "dayTargetStep": 5,
+  "spDayMin": 3, "spDayMax": 15, "spDayTau": 6, "spFloor": 0.6, "spExtraSoft": 0.5,
   "dayOverlaySeconds": 2.5, "nightFromTier": 3,
 
   "tierNames": ["일반 공항", "국내 공항", "국제 공항", "허브 공항", "메가 허브", "스페이스 공항"],

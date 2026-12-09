@@ -23,11 +23,11 @@ class CleanStreakTest {
         Career.DaySummary s1 = c.advanceDay(b, Stats.of(b, c));
         assertEquals(1, c.cleanStreak);
         assertEquals(1, s1.cleanSp());
-        assertEquals(b.spBase + 1, s1.sp());
+        assertEquals(2 + 1, s1.sp(), "1일 목표만: 3 × 0.6 ≈ 2");
         c.dayProcessed = c.target(b);
         Career.DaySummary s2 = c.advanceDay(b, Stats.of(b, c));
         assertEquals(2, c.cleanStreak);
-        assertEquals(b.spBase + 2, s2.sp());
+        assertEquals(3 + 2, s2.sp(), "2일 목표만: 4.8 × 0.6 ≈ 3");
     }
 
     @Test
