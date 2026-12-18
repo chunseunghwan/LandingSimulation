@@ -52,11 +52,22 @@ public final class Career {
     public record DaySummary(int day, int processed, int goldEarned, int repDelta, int sp, int wage, int bonus,
                              int cleanSp, int cleanStreak, int cleanRep) {}
 
+    /**
+     * 하루 SP의 기본 몫(배율·무사고 보너스 전). 날짜와 추가 처리량 모두 포화함수라서
+     * 하루를 넘기지 않고 계속 처리해도 상한을 넘지 못한다. 식은 Balance의 spDay* 주석 참고.
+     */
+    public static double baseSp(Balance b, int day, int extra, int target) {
+        double cap = b.spDayMin + (b.spDayMax - b.spDayMin) * (1 - Math.exp(-(day - 1) / b.spDayTau));
+        double ratio = Math.max(0, extra) / (double) Math.max(1, target);
+        double perf = b.spFloor + (1 - b.spFloor) * (1 - Math.exp(-ratio / b.spExtraSoft));
+        return cap * perf;
+    }
+
     /** 무사고 연속 골드 배율 */
     public double cleanGoldMul(Balance b) { return 1 + b.cleanGold * Math.min(cleanStreak, b.cleanGoldCap); }
 
     /**
-     * 다음 날로: SP 지급(기본 + 추가 처리 비례 × 성과 평가), 하루 마감 보너스, 직원 급여, 하루 횟수 초기화.
+     * 다음 날로: SP 지급(날짜·추가 처리에 포화하는 기본 몫 × 성과 평가 + 무사고), 하루 마감 보너스, 직원 급여, 하루 횟수 초기화.
      * 목표를 못 채웠으면 IllegalStateException.
      */
     public DaySummary advanceDay(Balance b, Stats s) {
@@ -65,7 +76,7 @@ public final class Career {
         boolean clean = dayAccidents == 0;
         if (clean) cleanStreak++;
         int cleanSp = clean ? Math.min(cleanStreak, b.cleanSpCap) : 0;
-        int spGain = (int) Math.round((b.spBase + extra / b.spPerExtra) * s.spMul) + cleanSp;
+        int spGain = (int) Math.round(baseSp(b, day, extra, target(b)) * s.spMul) + cleanSp;
         int bonus = (int) Math.round(s.dayEndBonus * b.tierGoldMul[tier]);
         int wage = (int) Math.round(Math.min(staff, openRunways(b)) * b.staffWage * s.wageMul * b.tierGoldMul[tier]);
         int cleanRep = clean ? (int) Math.round(b.cleanRep * Math.min(cleanStreak, b.cleanGoldCap) * b.tierRepMul[tier]) : 0;
